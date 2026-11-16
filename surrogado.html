@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelos subrogados</title>
+<style>
+:root{
+  --navy:#29334a; --navy2:#384967; --deep:#202a44; --slate:#4d5f80; --soft:#6e80a9;
+  --yellow:#ffc600; --cyan:#00B4D8; --purple:#6C63FF; --orange:#F4A261;
+  --bg:#F7FAFC; --card:#FFFFFF; --line:#DDE3EC; --tint:#EEF2F8;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--navy);
+  font-family:Arial,'Helvetica Neue',Helvetica,sans-serif;font-size:18px;line-height:1.38}
+body{padding:14px 22px 22px;overflow-x:hidden}
+body.embed{padding:10px 14px 10px}
+body.embed #hdr, body.embed details.rules{display:none}
+body.notabs #tabs{display:none}
+h1,h2,h3{margin:0;color:var(--navy)}
+b,strong{color:var(--navy)}
+[hidden]{display:none !important}
+
+/* La demo ocupa la ventana: arriba los pasos, a la izquierda un solo gráfico grande, a la derecha el panel del paso. */
+.app{display:flex;flex-direction:column;gap:10px;height:calc(100vh - 36px);min-height:620px}
+body.embed .app{height:calc(100vh - 20px);min-height:0}
+body.embed .stepbar{padding-right:250px}               /* deja sitio al botón «Abrir en pestaña» de la presentación */
+
+/* ---------- cabecera y pestañas ---------- */
+#hdr{display:flex;align-items:baseline;justify-content:space-between;gap:4px 16px;flex-wrap:wrap}
+#hdr h1{font-size:30px;line-height:1.15;text-wrap:balance}
+#hdr h1 span{font-weight:normal;color:var(--navy2)}
+#hdr .kicker{font-size:16px;color:var(--slate);letter-spacing:.03em;text-transform:uppercase;font-weight:bold}
+#tabs{display:flex;gap:6px;border-bottom:2px solid var(--line);flex-wrap:wrap}
+.tab{font:inherit;font-weight:bold;font-size:19px;padding:9px 18px;border:2px solid transparent;border-bottom:none;
+  border-radius:10px 10px 0 0;background:transparent;color:var(--slate);cursor:pointer;margin-bottom:-2px}
+.tab:hover{color:var(--navy);background:var(--tint)}
+.tab[aria-selected="true"]{background:var(--card);color:var(--navy);border-color:var(--line);box-shadow:inset 0 5px 0 var(--yellow)}
+.tab:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+
+/* ---------- estructura de cada pestaña ---------- */
+.pane{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 410px;grid-template-rows:auto minmax(0,1fr);gap:10px 16px}
+.stepbar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px 20px;flex-wrap:wrap}
+.stepper{list-style:none;margin:0;padding:0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.stepper li{display:flex;align-items:center;gap:6px}
+.stepper li+li::before{content:"";width:18px;height:2px;background:var(--line)}
+.st{font:inherit;font-size:18px;font-weight:bold;display:flex;align-items:center;gap:9px;padding:6px 15px 6px 7px;border-radius:999px;
+  border:2px solid var(--line);background:var(--card);color:var(--slate);cursor:pointer}
+.st .n{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--tint);color:var(--slate);font-size:16px;flex:none}
+.st:hover{border-color:var(--soft);color:var(--navy)}
+.st:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.st.done .n{background:var(--navy2);color:#fff}
+.st[aria-current="step"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.st[aria-current="step"] .n{background:var(--yellow);color:var(--navy)}
+.cost{font-size:18px;color:var(--navy2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cost b{font-size:24px}
+.cost .days{color:var(--slate)}
+
+.stage{min-height:0;min-width:0;display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;padding:10px 12px}
+.cvwrap{position:relative;flex:1;min-height:0;min-width:0}
+.cvwrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#p1{cursor:crosshair}
+#strip1{width:100%;height:96px;display:block;flex:none}
+.legend{display:flex;gap:4px 18px;flex-wrap:wrap;font-size:16px;padding:0 8px;color:var(--navy2);flex:none}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+
+/* ---------- panel del paso ---------- */
+.panel{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:11px;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;padding:14px 16px;box-shadow:inset 0 5px 0 var(--yellow)}
+.pcount{font-size:15px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:var(--slate)}
+.panel h2{font-size:25px;line-height:1.15;text-wrap:balance;margin-top:4px}
+.panel .desc{font-size:18px;color:var(--navy2);margin:6px 0 0}
+.pblock{display:flex;flex-direction:column;gap:8px}
+.pnav{margin-top:auto;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;
+  position:sticky;bottom:-14px;margin-bottom:-14px;padding:6px 0 14px;background:var(--card)}   /* siempre a la vista si el panel hace scroll */
+
+.btn{font:inherit;font-size:18px;font-weight:bold;border-radius:9px;padding:9px 14px;cursor:pointer;
+  border:2px solid var(--slate);background:#fff;color:var(--navy);line-height:1.2;text-align:center}
+.btn:hover{background:var(--tint)}
+.btn:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.btn.primary{background:var(--yellow);border-color:var(--yellow);color:var(--navy)}
+.btn.primary:hover{background:#ffd23f;border-color:#ffd23f}
+.btn.dark{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.dark:hover{background:var(--deep)}
+.btn.ghost{border-color:var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{font-size:17px;padding:6px 10px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.note{font-size:16px;color:var(--slate);margin:0}
+input[type=range]{accent-color:var(--navy2);width:100%;height:26px;margin:0}
+select{font:inherit;font-size:18px;padding:5px 8px;border:2px solid var(--slate);border-radius:8px;color:var(--navy);background:#fff}
+.chk{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.chk input{width:22px;height:22px;accent-color:var(--navy);flex:none;margin:0}
+.lab{display:flex;justify-content:space-between;gap:8px}
+.val{font-weight:bold;font-variant-numeric:tabular-nums}
+.radios{display:flex;gap:16px;flex-wrap:wrap}
+.radios label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.radios input{width:19px;height:19px;accent-color:var(--navy);margin:0}
+
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:2px solid var(--navy);border-radius:10px;overflow:hidden}
+.seg button{font:inherit;font-size:18px;font-weight:bold;padding:9px 6px;border:0;background:#fff;color:var(--navy);cursor:pointer}
+.seg button+button{border-left:2px solid var(--navy)}
+.seg button:hover{background:var(--tint)}
+.seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+.seg button:focus-visible{outline:3px solid var(--cyan);outline-offset:-3px}
+.param{display:flex;flex-direction:column;gap:6px}
+details.more summary{cursor:pointer;color:var(--slate);font-size:16px}
+details.more[open]{display:flex;flex-direction:column;gap:8px}
+#ll1{width:100%;height:60px;display:block}
+
+.metric{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px 16px;padding:8px 14px;background:var(--tint);border-radius:10px}
+.stat .lbl{font-size:15px;color:var(--slate);font-weight:bold;text-transform:uppercase;letter-spacing:.03em}
+.stat .big{font-size:28px;font-weight:bold;line-height:1.1;color:var(--navy);font-variant-numeric:tabular-nums}
+.stat .sub{font-size:16px;color:var(--slate)}
+
+.callout{border-left:6px solid var(--yellow);background:#FFFBEA;padding:9px 13px;border-radius:0 10px 10px 0;color:var(--navy);font-size:17px}
+.callout:empty{display:none}
+.callout.flash{animation:flash .7s ease}
+@keyframes flash{0%{background:#FFE58A}100%{background:#FFFBEA}}
+
+/* ---------- dos variables ---------- */
+.plans{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.plan{border:2px solid var(--line);border-radius:10px;padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0}
+.plan.sel{border-color:var(--yellow);box-shadow:inset 0 0 0 2px var(--yellow)}
+.plan .ptitle{font-weight:bold;font-size:21px;display:flex;align-items:center;gap:8px;min-height:30px}
+.plan .badge{font-size:14px;background:var(--yellow);color:var(--navy);border-radius:6px;padding:2px 7px;font-weight:bold}
+.plan .pstat{font-size:17px;color:var(--navy2);line-height:1.35}
+.pkey{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:16px;color:var(--navy2)}
+.pkey span{display:inline-flex;align-items:center;gap:6px}
+.pkey i{display:inline-block;width:16px;height:12px;border-radius:2px}
+.maps{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.map{margin:0;display:flex;flex-direction:column;gap:2px;min-height:0;min-width:0}
+.map figcaption{font-weight:bold;font-size:19px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map canvas{cursor:crosshair}
+.readout{font-size:17px;color:var(--navy2);text-align:center;min-height:24px;flex:none}
+.speedcard{display:flex;flex-direction:column;justify-content:center;gap:18px;padding:10px 18px;min-width:0}
+.speedcard .vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center}
+.speedcard .stat{text-align:center}
+.speedcard .big{font-size:clamp(34px,3.4vw,50px);white-space:nowrap}
+.speedcard .big.pop{animation:pop .5s ease}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+.speedcard .vsx{font-weight:bold;color:var(--slate)}
+#spRatio{font-size:22px;font-weight:bold;text-align:center;min-height:30px}
+#spBest{font-size:19px;text-align:center;color:var(--navy2)}
+
+/* ---------- reglas (solo fuera de la presentación) ---------- */
+details.rules{margin-top:40px}
+details.rules summary{cursor:pointer;font-weight:bold;font-size:21px;padding:12px 18px;background:var(--navy);color:#fff;
+  border-radius:10px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.rules summary::-webkit-details-marker{display:none}
+details.rules summary::after{content:"+";font-size:28px;line-height:1;color:var(--yellow)}
+details.rules[open] summary::after{content:"\2212"}
+details.rules[open] summary{border-radius:10px 10px 0 0}
+.rulegrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;padding:16px;background:#fff;
+  border:1px solid var(--line);border-top:none;border-radius:0 0 10px 10px}
+.rule{border-top:5px solid var(--yellow);padding-top:10px}
+.rule b{display:block;font-size:20px;margin-bottom:6px}
+
+@media (max-width:1300px){ .rulegrid{grid-template-columns:repeat(2,minmax(0,1fr))} .pane{grid-template-columns:minmax(0,1fr) 360px} }
+@media (max-width:1050px){
+  .app{height:auto;min-height:0}
+  .pane{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+  .cost{white-space:normal}
+  .stage .cvwrap{flex:none;height:440px}
+  .plans .cvwrap{height:300px}
+  .maps .cvwrap{height:380px}
+  .panel{overflow:visible}
+}
+@media (max-width:760px){
+  body{padding:10px 16px}
+  .plans,.maps{grid-template-columns:1fr}
+  .rulegrid{grid-template-columns:1fr}
+  .st{font-size:16px}
+  .stepper li+li::before{display:none}
+  .stage .cvwrap{height:360px}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+<header id="hdr">
+  <h1>Modelos subrogados <span>· cimentaciones de aerogeneradores</span></h1>
+  <a href="index.html" class="btn ghost sm" style="text-decoration:none">← Todas las demos</a>
+</header>
+
+<nav id="tabs" role="tablist" aria-label="Modo de la demo">
+  <button class="tab" role="tab" id="tab-1d" data-tab="1d" aria-selected="true" aria-controls="pane1d" type="button">Una variable: el diámetro</button>
+  <button class="tab" role="tab" id="tab-2d" data-tab="2d" aria-selected="false" aria-controls="pane2d" type="button">Dos variables: diámetro y canto</button>
+</nav>
+
+<!-- ======================= UNA VARIABLE ======================= -->
+<section class="pane" id="pane1d" role="tabpanel" aria-labelledby="tab-1d">
+  <div class="stepbar">
+    <ol class="stepper" aria-label="Pasos">
+      <li><button class="st" data-step="1" type="button"><span class="n">1</span>Simular</button></li>
+      <li><button class="st" data-step="2" type="button"><span class="n">2</span>Ajustar un modelo</button></li>
+      <li><button class="st" data-step="3" type="button"><span class="n">3</span>Elegir la siguiente</button></li>
+      <li><button class="st" data-step="4" type="button"><span class="n">4</span>Comprobar</button></li>
+    </ol>
+    <div class="cost"><b id="s1n">0</b> simulaciones FEM · <b id="s1h">0 h</b> de cálculo <span class="days" id="s1d"></span></div>
+  </div>
+
+  <div class="stage">
+    <div class="cvwrap"><canvas id="p1" aria-label="Gráfico: coste frente a diámetro. Haz clic para lanzar una simulación."></canvas></div>
+    <canvas id="strip1" hidden aria-label="Curva de adquisición: incertidumbre o mejora esperada"></canvas>
+    <div class="legend" id="leg1"></div>
+  </div>
+
+  <aside class="panel">
+    <div>
+      <div class="pcount" id="pc1">Paso 1 de 4</div>
+      <h2 id="pt1"></h2>
+      <p class="desc" id="pd1"></p>
+    </div>
+
+    <div class="pblock" data-steps="1">
+      <div class="pair">
+        <button class="btn" id="btnRand" type="button">6 al azar</button>
+        <button class="btn primary" id="btnLhs" type="button">6 con LHS</button>
+      </div>
+      <p class="note">LHS (hipercubo latino): divide el rango en 6 franjas y pone una simulación en cada una.</p>
+      <button class="btn ghost sm" id="btnReset1" type="button">Borrar simulaciones</button>
+    </div>
+
+    <div class="pblock" data-steps="4">
+      <div class="pair">
+        <button class="btn dark" id="btnTruth1" type="button">Ver la realidad</button>
+        <button class="btn" id="btnExt1" type="button">Ampliar el rango</button>
+      </div>
+    </div>
+
+    <div class="pblock" data-steps="2 4">
+      <div class="seg" id="seg1" role="group" aria-label="Modelo">
+        <button type="button" data-m="poly" aria-pressed="true">Polinomio</button>
+        <button type="button" data-m="rbf" aria-pressed="false">RBF</button>
+        <button type="button" data-m="krig" aria-pressed="false">Kriging</button>
+      </div>
+      <div class="param" data-m="poly">
+        <div class="lab"><span>Grado del polinomio</span><span class="val" id="degVal">3</span></div>
+        <input type="range" id="deg" min="1" max="12" step="1" value="3" aria-label="Grado del polinomio">
+      </div>
+      <div class="param" data-m="rbf" hidden>
+        <div class="lab"><span>Anchura de cada campana</span><span class="val" id="rbfVal">1,2 m</span></div>
+        <input type="range" id="rbfW" min="0" max="1000" step="1" value="500" aria-label="Anchura de la RBF">
+      </div>
+      <div class="param" data-m="krig" hidden>
+        <label class="chk"><input type="checkbox" id="cBand" checked>Banda de incertidumbre ±2σ</label>
+        <details class="more" id="more1">
+          <summary>Más opciones del kriging</summary>
+          <div class="radios" role="radiogroup" aria-label="Núcleo">
+            <label><input type="radio" name="kern" value="se" checked>Cuadrático exp.</label>
+            <label><input type="radio" name="kern" value="m52">Matérn 5/2</label>
+          </div>
+          <label class="chk"><input type="checkbox" id="cAuto" checked>ℓ por máxima verosimilitud</label>
+          <div class="lab"><span>Longitud de correlación ℓ</span><span class="val" id="ellVal">—</span></div>
+          <input type="range" id="ell" min="0" max="1000" step="1" value="500" aria-label="Longitud de correlación manual">
+          <canvas id="ll1" aria-label="Log-verosimilitud frente a la longitud de correlación"></canvas>
+        </details>
+      </div>
+    </div>
+
+    <div class="pblock" data-steps="3">
+      <button class="btn" id="btnSig1" type="button">Simular donde más dudo</button>
+      <button class="btn primary" id="btnEI1" type="button">Buscar el mínimo (EI)</button>
+      <p class="note" id="eiInfo1">Optimización bayesiana: cada clic es una iteración.</p>
+    </div>
+
+    <div class="metric" data-steps="2 3 4">
+      <div class="stat"><div class="lbl" id="looLbl1">Error LOO</div><div class="big" id="loo1">—</div></div>
+      <div class="stat" id="realWrap1" hidden><div class="lbl">Error real</div><div class="big" id="real1">—</div></div>
+      <div class="stat" data-steps="3"><div class="lbl">Mejor simulado</div><div class="big" id="best1">—</div><div class="sub" id="bestD1"></div></div>
+    </div>
+    <p class="note" data-steps="2">LOO («deja uno fuera»): quita cada simulación, reajusta y mide cuánto falla al predecirla. Se puede calcular sin conocer la realidad.</p>
+
+    <div class="callout" id="msg1" aria-live="polite"></div>
+    <div class="pnav">
+      <button class="btn ghost" id="prev1" type="button">← Anterior</button>
+      <button class="btn dark" id="next1" type="button">Siguiente →</button>
+    </div>
+  </aside>
+</section>
+
+<!-- ======================= DOS VARIABLES ======================= -->
+<section class="pane" id="pane2d" role="tabpanel" aria-labelledby="tab-2d" hidden>
+  <div class="stepbar">
+    <ol class="stepper" aria-label="Pasos">
+      <li><button class="st" data-step="1" type="button"><span class="n">1</span>Plan de experimentos</button></li>
+      <li><button class="st" data-step="2" type="button"><span class="n">2</span>Mapa del surrogado</button></li>
+      <li><button class="st" data-step="3" type="button"><span class="n">3</span>Comprobar</button></li>
+      <li><button class="st" data-step="4" type="button"><span class="n">4</span>10.000 diseños</button></li>
+    </ol>
+    <div class="cost"><b id="s2n">0</b> simulaciones FEM · <b id="s2h">0 h</b> de cálculo <span class="days" id="s2d"></span></div>
+  </div>
+
+  <div class="stage">
+    <div class="plans" id="plans2" data-steps="1">
+      <div class="plan" data-plan="grid"><div class="ptitle"><span class="pt">Rejilla</span><span class="badge" hidden>En uso</span></div><div class="cvwrap"><canvas></canvas></div><div class="pstat"></div><button class="btn" type="button">Usar este plan</button></div>
+      <div class="plan" data-plan="random"><div class="ptitle"><span class="pt">Aleatorio</span><span class="badge" hidden>En uso</span></div><div class="cvwrap"><canvas></canvas></div><div class="pstat"></div><button class="btn" type="button">Usar este plan</button></div>
+      <div class="plan" data-plan="lhs"><div class="ptitle"><span class="pt">LHS</span><span class="badge" hidden>En uso</span></div><div class="cvwrap"><canvas></canvas></div><div class="pstat"></div><button class="btn" type="button">Usar este plan</button></div>
+    </div>
+    <div class="maps" data-steps="2 3 4">
+      <figure class="map" id="figA"><figcaption></figcaption><div class="cvwrap"><canvas id="mapA"></canvas></div></figure>
+      <figure class="map" id="figB" data-steps="2 3"><figcaption></figcaption><div class="cvwrap"><canvas id="mapB"></canvas></div></figure>
+      <div class="speedcard" data-steps="4">
+        <div class="vs">
+          <div class="stat"><div class="lbl">Surrogado</div><div class="big" id="spMs">?</div><div class="sub">10.000 diseños, en tu navegador</div></div>
+          <div class="vsx">frente a</div>
+          <div class="stat"><div class="lbl">Simulación FEM</div><div class="big" id="spFem">?</div><div class="sub" id="spFemSub">10.000 × 4 h</div></div>
+        </div>
+        <div id="spRatio"></div>
+        <div id="spBest"></div>
+      </div>
+    </div>
+    <div class="readout" id="hover2" data-steps="2 3 4"></div>
+  </div>
+
+  <aside class="panel">
+    <div>
+      <div class="pcount" id="pc2">Paso 1 de 4</div>
+      <h2 id="pt2"></h2>
+      <p class="desc" id="pd2"></p>
+    </div>
+
+    <div class="pblock" data-steps="1">
+      <div class="row">
+        <label for="n2">Simulaciones por plan</label>
+        <select id="n2"><option>9</option><option>12</option><option selected>16</option><option>20</option><option>25</option><option>30</option><option>36</option></select>
+      </div>
+      <button class="btn" id="btnReroll" type="button">Nuevo sorteo</button>
+      <div class="pkey"><span>Bordes:</span><span><i style="background:#F4A261"></i>franja vacía</span><span><i style="background:#C9D3E5"></i>1 punto</span><span><i style="background:#4d5f80"></i>2 o más</span></div>
+    </div>
+
+    <div class="pblock" data-steps="2">
+      <button class="btn" id="btnSig2" type="button">Simular donde más dudo</button>
+      <button class="btn primary" id="btnEI2" type="button">Buscar el mínimo (EI)</button>
+    </div>
+
+    <div class="pblock" data-steps="3">
+      <div class="seg" id="seg2" role="group" aria-label="Mapa de la derecha">
+        <button type="button" data-v="truth" aria-pressed="true">Realidad</button>
+        <button type="button" data-v="err" aria-pressed="false">Error</button>
+      </div>
+    </div>
+
+    <div class="pblock" data-steps="4">
+      <button class="btn primary" id="btnSpeed" type="button">Evaluar 10.000 diseños</button>
+      <button class="btn" id="btnVerify" type="button" hidden>Comprobar el mejor con FEM (4 h)</button>
+    </div>
+
+    <div class="metric" data-steps="2 3">
+      <div class="stat"><div class="lbl">Error LOO</div><div class="big" id="loo2">—</div></div>
+      <div class="stat" data-steps="3"><div class="lbl">Error real</div><div class="big" id="real2">—</div></div>
+      <div class="stat" data-steps="3"><div class="lbl">R² real</div><div class="big" id="r22">—</div></div>
+    </div>
+
+    <div class="callout" id="msg2" aria-live="polite"></div>
+    <div class="pnav">
+      <button class="btn ghost" id="prev2" type="button">← Anterior</button>
+      <button class="btn dark" id="next2" type="button">Siguiente →</button>
+    </div>
+  </aside>
+</section>
+</div>
+
+<!-- ======================= REGLAS ======================= -->
+<details class="rules" id="rules">
+  <summary>¿Cuándo usar un surrogado? Cinco reglas prácticas</summary>
+  <div class="rulegrid">
+    <div class="rule"><b>1 · La evaluación es cara</b>Cada simulación cuesta horas (FEM no lineal, CFD, dinámica). Si tu modelo tarda milisegundos, úsalo directamente.</div>
+    <div class="rule"><b>2 · Pocas variables</b>De una a unas decenas como mucho. Cada variable más multiplica las simulaciones necesarias (maldición de la dimensionalidad).</div>
+    <div class="rule"><b>3 · Respuesta suave</b>Saltos o cambios de régimen (despegue de la zapata, plastificación, cambio de solución) exigen más puntos o dividir el dominio.</div>
+    <div class="rule"><b>4 · Valida siempre</b>Con LOO o con simulaciones reservadas. Y comprueba el diseño final con un FEM real antes de firmarlo.</div>
+    <div class="rule"><b>5 · Nunca extrapoles</b>Fuera del rango muestreado el surrogado no sabe nada. Amplía el plan de experimentos en lugar de fiarte de él.</div>
+  </div>
+</details>
+
+<noscript><p class="callout">Esta demo necesita JavaScript.</p></noscript>
+
+<script>
+// =====================================================================
+// @@MATH-START  (núcleo numérico sin DOM: lo valida test_surrogado.js)
+// =====================================================================
+const SG = (function () {
+  'use strict';
+
+  // ---------- generador pseudoaleatorio reproducible ----------
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const softplus = x => (x > 30 ? x : Math.log1p(Math.exp(x)));
+
+  // ---------- funciones "reales" (sintéticas, ilustrativas) ----------
+  // 1D: coste equivalente (k€) de la zapata frente a su diámetro D (m)
+  const DOM1 = { lo: 15, hi: 27 };
+  function f1(D) {
+    const material = 0.62 * D * D + 6 * D;                                    // hormigón + acero
+    const suelo = 330 / (1 + Math.exp((D - 16.8) / 1.0))                      // mejora del terreno
+                + 14 * Math.pow(softplus(15.2 - D), 2);                       // ... o pilotes si D es muy pequeño
+    const resonancia = 125 * Math.exp(-Math.pow((D - 19.6) / 1.25, 2));       // frecuencia propia cerca de la 3P
+    const solucion = -115 / (1 + Math.exp(-(D - 22.0) / 0.9));                // cambio de solución constructiva
+    return material + suelo + resonancia + solucion;
+  }
+  // 2D: coste equivalente (k€) frente a diámetro D (m) y canto h (m).
+  // A lo largo del valle reaparece la curva 1D; zona crítica: canto insuficiente (punzonamiento).
+  const DOM2 = { lo: [15, 1.5], hi: [27, 3.5] };
+  function f2(D, h) {
+    const canto = 0.06 * D * D * (h - 2.4);                                   // hormigón del canto
+    const punz = 350 * 0.15 * softplus((D / (9.5 * h) - 1) / 0.15);           // canto insuficiente: h < D/9,5
+    return f1(D) + canto + punz;
+  }
+  const to1 = t => DOM1.lo + (DOM1.hi - DOM1.lo) * t;
+  const from1 = D => (D - DOM1.lo) / (DOM1.hi - DOM1.lo);
+  const to2 = u => [DOM2.lo[0] + (DOM2.hi[0] - DOM2.lo[0]) * u[0], DOM2.lo[1] + (DOM2.hi[1] - DOM2.lo[1]) * u[1]];
+  const truth1 = t => f1(to1(t));
+  const truth2 = (u0, u1) => { const p = to2([u0, u1]); return f2(p[0], p[1]); };
+
+  // ---------- normal estándar y Expected Improvement ----------
+  function erfc(x) { // Numerical Recipes erfcc, error relativo < 1.2e-7
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
+      t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 +
+      t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const normCdf = z => 0.5 * erfc(-z / Math.SQRT2);
+  const normPdf = z => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+  function expectedImprovement(mu, sd, fmin) {
+    const imp = fmin - mu;
+    if (!(sd > 1e-12)) return Math.max(0, imp);
+    const z = imp / sd;
+    return Math.max(0, imp * normCdf(z) + sd * normPdf(z));
+  }
+
+  // ---------- álgebra lineal: Cholesky con jitter ----------
+  function cholesky(A, n) {
+    const L = new Float64Array(n * n);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j <= i; j++) {
+        let s = A[i * n + j];
+        for (let k = 0; k < j; k++) s -= L[i * n + k] * L[j * n + k];
+        if (i === j) {
+          if (!(s > 1e-14 * Math.abs(A[i * n + i])) || !isFinite(s)) return null;
+          L[i * n + i] = Math.sqrt(s);
+        } else {
+          L[i * n + j] = s / L[j * n + j];
+        }
+      }
+    }
+    return L;
+  }
+  function cholJitter(A, n, base) {
+    let jit = base > 0 ? base : 1e-12;
+    for (let tries = 0; tries < 16; tries++) {
+      const B = Float64Array.from(A);
+      for (let i = 0; i < n; i++) B[i * n + i] += jit;
+      const L = cholesky(B, n);
+      if (L) return { L, jitter: jit };
+      jit *= 10;
+    }
+    throw new Error('Cholesky: la matriz no es definida positiva ni con jitter');
+  }
+  function fwd(L, n, b, out) {
+    for (let i = 0; i < n; i++) {
+      let s = b[i];
+      for (let j = 0; j < i; j++) s -= L[i * n + j] * out[j];
+      out[i] = s / L[i * n + i];
+    }
+    return out;
+  }
+  function bwd(L, n, b, out) {
+    for (let i = n - 1; i >= 0; i--) {
+      let s = b[i];
+      for (let j = i + 1; j < n; j++) s -= L[j * n + i] * out[j];
+      out[i] = s / L[i * n + i];
+    }
+    return out;
+  }
+  function cholSolve(L, n, b) {
+    const y = fwd(L, n, b, new Float64Array(n));
+    return bwd(L, n, y, new Float64Array(n));
+  }
+
+  // ---------- kriging ordinario (proceso gaussiano con media constante) ----------
+  function corr(a, b, ell, kern) {
+    let r2 = 0;
+    for (let d = 0; d < a.length; d++) { const u = (a[d] - b[d]) / ell[d]; r2 += u * u; }
+    if (kern === 'm52') { const r = Math.sqrt(5 * r2); return (1 + r + r * r / 3) * Math.exp(-r); }
+    return Math.exp(-0.5 * r2);
+  }
+  const NUGGET = 1e-10;
+  function gpFit(X, y, ell, kern) {
+    const n = X.length, R = new Float64Array(n * n);
+    for (let i = 0; i < n; i++) {
+      R[i * n + i] = 1;
+      for (let j = 0; j < i; j++) { const c = corr(X[i], X[j], ell, kern); R[i * n + j] = c; R[j * n + i] = c; }
+    }
+    const { L, jitter } = cholJitter(R, n, NUGGET);
+    const Ri1 = cholSolve(L, n, new Float64Array(n).fill(1));
+    const Riy = cholSolve(L, n, Float64Array.from(y));
+    let s1 = 0, sy = 0;
+    for (let i = 0; i < n; i++) { s1 += Ri1[i]; sy += Riy[i]; }
+    const mu = sy / s1;                                   // media estimada por mínimos cuadrados generalizados
+    const r = Float64Array.from(y, v => v - mu);
+    const alpha = cholSolve(L, n, r);
+    let q = 0, yy = 0;
+    for (let i = 0; i < n; i++) { q += r[i] * alpha[i]; yy += y[i] * y[i]; }
+    const sigma2 = Math.max(q / n, 1e-12 * (yy / n + 1)); // varianza del proceso (estimador de MV)
+    let logdet = 0;
+    for (let i = 0; i < n; i++) logdet += 2 * Math.log(L[i * n + i]);
+    const logLik = -0.5 * n * Math.log(sigma2) - 0.5 * logdet; // verosimilitud concentrada
+    return { X, y, n, ell: ell.slice(), kern, L, jitter, Ri1, s1, mu, alpha, sigma2, logLik,
+             _k: new Float64Array(n), _v: new Float64Array(n) };
+  }
+  function gpPredict(m, x) {
+    const n = m.n, k = m._k, v = m._v;
+    let mean = m.mu;
+    for (let i = 0; i < n; i++) { k[i] = corr(x, m.X[i], m.ell, m.kern); mean += k[i] * m.alpha[i]; }
+    fwd(m.L, n, k, v);
+    let kRk = 0, oRk = 0;
+    for (let i = 0; i < n; i++) { kRk += v[i] * v[i]; oRk += m.Ri1[i] * k[i]; }
+    const u = 1 - oRk;
+    const s2 = m.sigma2 * Math.max(0, 1 - kRk + u * u / m.s1);
+    return [mean, Math.sqrt(s2)];
+  }
+  function logspace(lo, hi, k) {
+    const a = [];
+    for (let i = 0; i < k; i++) a.push(lo * Math.pow(hi / lo, k === 1 ? 0 : i / (k - 1)));
+    return a;
+  }
+  function tryFit(X, y, ell, kern) { try { return gpFit(X, y, ell, kern); } catch (e) { return null; } }
+  // Hiperparámetros por máxima verosimilitud: búsqueda en rejilla en escala log
+  function gpFitAuto(X, y, kern, opt) {
+    opt = opt || {};
+    const d = X[0].length, lo = opt.lo || 0.02, hi = opt.hi || 2.5;
+    const steps = opt.steps || (d === 1 ? 70 : 18);
+    const grid = logspace(lo, hi, steps);
+    let best = null; const curve = [];
+    if (d === 1) {
+      for (const l of grid) {
+        const m = tryFit(X, y, [l], kern);
+        curve.push([l, m ? m.logLik : NaN]);
+        if (m && isFinite(m.logLik) && (!best || m.logLik > best.logLik)) best = m;
+      }
+    } else {
+      for (const a of grid) for (const b of grid) {
+        const m = tryFit(X, y, [a, b], kern);
+        if (m && isFinite(m.logLik) && (!best || m.logLik > best.logLik)) best = m;
+      }
+    }
+    if (!best) best = gpFit(X, y, X[0].map(() => 0.2), kern);
+    return { model: best, curve };
+  }
+
+  // ---------- polinomio por mínimos cuadrados (base de Chebyshev + QR) ----------
+  function chebRow(s, p, out) {
+    out[0] = 1; if (p > 1) out[1] = s;
+    for (let k = 2; k < p; k++) out[k] = 2 * s * out[k - 1] - out[k - 2];
+    return out;
+  }
+  function lstsq(A0, n, p, b0) {      // Householder QR
+    const A = Float64Array.from(A0), b = Float64Array.from(b0), v = new Float64Array(n);
+    for (let k = 0; k < p; k++) {
+      let norm = 0;
+      for (let i = k; i < n; i++) norm += A[i * p + k] * A[i * p + k];
+      norm = Math.sqrt(norm);
+      if (norm === 0) continue;
+      const alpha = A[k * p + k] > 0 ? -norm : norm;
+      v.fill(0);
+      for (let i = k; i < n; i++) v[i] = A[i * p + k];
+      v[k] -= alpha;
+      let vv = 0;
+      for (let i = k; i < n; i++) vv += v[i] * v[i];
+      if (vv === 0) continue;
+      for (let j = k; j < p; j++) {
+        let s = 0;
+        for (let i = k; i < n; i++) s += v[i] * A[i * p + j];
+        s = 2 * s / vv;
+        for (let i = k; i < n; i++) A[i * p + j] -= s * v[i];
+      }
+      let s = 0;
+      for (let i = k; i < n; i++) s += v[i] * b[i];
+      s = 2 * s / vv;
+      for (let i = k; i < n; i++) b[i] -= s * v[i];
+    }
+    const x = new Float64Array(p);
+    for (let k = p - 1; k >= 0; k--) {
+      let s = b[k];
+      for (let j = k + 1; j < p; j++) s -= A[k * p + j] * x[j];
+      const r = A[k * p + k];
+      x[k] = Math.abs(r) > 1e-13 ? s / r : 0;
+    }
+    return x;
+  }
+  function polyFit(t, y, deg) {
+    const n = t.length, d = Math.max(0, Math.min(deg, n - 1)), p = d + 1;
+    const A = new Float64Array(n * p), row = new Float64Array(p);
+    for (let i = 0; i < n; i++) { chebRow(2 * t[i] - 1, p, row); for (let k = 0; k < p; k++) A[i * p + k] = row[k]; }
+    return { coef: lstsq(A, n, p, y), d, p, _row: new Float64Array(p) };
+  }
+  function polyEval(m, t) {
+    const r = chebRow(2 * t - 1, m.p, m._row);
+    let s = 0;
+    for (let k = 0; k < m.p; k++) s += m.coef[k] * r[k];
+    return s;
+  }
+
+  // ---------- RBF gaussiana interpolante ----------
+  function rbfFit(X, y, w) {
+    const n = X.length;
+    let ybar = 0; for (const v of y) ybar += v; ybar /= n;
+    const P = new Float64Array(n * n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      let r2 = 0; for (let d = 0; d < X[i].length; d++) { const u = X[i][d] - X[j][d]; r2 += u * u; }
+      P[i * n + j] = Math.exp(-r2 / (w * w));
+    }
+    const { L } = cholJitter(P, n, 1e-10);
+    return { X, n, w, ybar, wts: cholSolve(L, n, Float64Array.from(y, v => v - ybar)) };
+  }
+  function rbfEval(m, x) {
+    let s = m.ybar;
+    for (let i = 0; i < m.n; i++) {
+      let r2 = 0; for (let d = 0; d < x.length; d++) { const u = x[d] - m.X[i][d]; r2 += u * u; }
+      s += m.wts[i] * Math.exp(-r2 / (m.w * m.w));
+    }
+    return s;
+  }
+
+  // ---------- validación cruzada leave-one-out ----------
+  function loo(X, y, fit, pred) {
+    const n = X.length;
+    if (n < 3) return NaN;
+    let se = 0;
+    for (let i = 0; i < n; i++) {
+      const Xi = [], yi = [];
+      for (let j = 0; j < n; j++) if (j !== i) { Xi.push(X[j]); yi.push(y[j]); }
+      const e = pred(fit(Xi, yi), X[i]) - y[i];
+      se += e * e;
+    }
+    return Math.sqrt(se / n);
+  }
+
+  // ---------- diseño de experimentos ----------
+  function shuffle(a, rng) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function lhs(n, d, rng) {             // un punto por estrato en cada eje
+    const P = Array.from({ length: n }, () => new Array(d));
+    for (let k = 0; k < d; k++) {
+      const perm = shuffle(Array.from({ length: n }, (_, i) => i), rng);
+      for (let i = 0; i < n; i++) P[i][k] = (perm[i] + 0.03 + 0.94 * rng()) / n;
+    }
+    return P;
+  }
+  function minDist(P) {
+    let md = Infinity;
+    for (let i = 0; i < P.length; i++) for (let j = 0; j < i; j++) {
+      let s = 0; for (let k = 0; k < P[i].length; k++) { const u = P[i][k] - P[j][k]; s += u * u; }
+      if (s < md) md = s;
+    }
+    return Math.sqrt(md);
+  }
+  function lhsMaximin(n, d, rng, K) {   // el mejor de K LHS según la distancia mínima
+    let best = null, bd = -1;
+    for (let k = 0; k < Math.max(1, K); k++) { const P = lhs(n, d, rng), md = minDist(P); if (md > bd) { bd = md; best = P; } }
+    return best;
+  }
+  function randomPlan(n, d, rng) { return Array.from({ length: n }, () => Array.from({ length: d }, () => rng())); }
+  function gridPlan(nx, ny) {
+    const P = [];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) P.push([(i + 0.5) / nx, (j + 0.5) / ny]);
+    return P;
+  }
+  function equispaced(n) { return n === 1 ? [0.5] : Array.from({ length: n }, (_, i) => i / (n - 1)); }
+  function strataCounts(P, n, k) {
+    const c = new Array(n).fill(0);
+    for (const p of P) c[Math.min(n - 1, Math.max(0, Math.floor(p[k] * n)))]++;
+    return c;
+  }
+
+  // ---------- métricas ----------
+  function rmse(a, b) { let s = 0; for (let i = 0; i < a.length; i++) { const e = a[i] - b[i]; s += e * e; } return Math.sqrt(s / a.length); }
+  function r2(pred, truth) {
+    let m = 0; for (const v of truth) m += v; m /= truth.length;
+    let sse = 0, sst = 0;
+    for (let i = 0; i < truth.length; i++) { sse += (pred[i] - truth[i]) ** 2; sst += (truth[i] - m) ** 2; }
+    return 1 - sse / sst;
+  }
+
+  // ---------- isolíneas (marching squares) ----------
+  const MS = { 1: [[3, 0]], 2: [[0, 1]], 3: [[3, 1]], 4: [[1, 2]], 5: [[3, 0], [1, 2]], 6: [[0, 2]], 7: [[3, 2]],
+               8: [[2, 3]], 9: [[0, 2]], 10: [[0, 1], [2, 3]], 11: [[1, 2]], 12: [[1, 3]], 13: [[0, 1]], 14: [[3, 0]] };
+  function contourSegments(V, nx, ny, L) {     // V[j*nx+i]; devuelve segmentos en coordenadas de rejilla
+    const segs = [];
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = V[j * nx + i], b = V[j * nx + i + 1], c = V[(j + 1) * nx + i + 1], d = V[(j + 1) * nx + i];
+      const idx = (a > L ? 1 : 0) | (b > L ? 2 : 0) | (c > L ? 4 : 0) | (d > L ? 8 : 0);
+      if (idx === 0 || idx === 15) continue;
+      const E = e => e === 0 ? [i + (L - a) / (b - a), j] : e === 1 ? [i + 1, j + (L - b) / (c - b)]
+                   : e === 2 ? [i + (L - d) / (c - d), j + 1] : [i, j + (L - a) / (d - a)];
+      for (const [e1, e2] of MS[idx]) { const p = E(e1), q = E(e2); segs.push([p[0], p[1], q[0], q[1]]); }
+    }
+    return segs;
+  }
+
+  return { mulberry32, softplus, DOM1, DOM2, f1, f2, to1, from1, to2, truth1, truth2,
+           erfc, normCdf, normPdf, expectedImprovement, cholesky, cholJitter, cholSolve, corr,
+           gpFit, gpPredict, gpFitAuto, logspace, polyFit, polyEval, rbfFit, rbfEval, loo,
+           lhs, lhsMaximin, randomPlan, gridPlan, equispaced, minDist, strataCounts, rmse, r2, contourSegments };
+})();
+// =====================================================================
+// @@MATH-END
+// =====================================================================
+
+(function () {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const C = { navy: '#29334a', navy2: '#384967', deep: '#202a44', slate: '#4d5f80', soft: '#6e80a9', yellow: '#ffc600',
+            cyan: '#00B4D8', purple: '#6C63FF', orange: '#F4A261', grid: '#E6EAF1' };
+const FONT = "Arial, 'Helvetica Neue', Helvetica, sans-serif";
+const H_SIM = 4;                                   // horas por simulación FEM
+const N_PLAN1 = 6;                                 // simulaciones de los planes 1D
+const rng = SG.mulberry32((Date.now() ^ 0x5bd1e995) >>> 0);
+
+// ---------- utilidades ----------
+function fmtNum(x, d = 0) {
+  if (x === null || x === undefined || !isFinite(x)) return '—';
+  const neg = x < 0;
+  let [ip, dp] = Math.abs(x).toFixed(d).split('.');
+  if (ip.length > 4) ip = ip.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  if (neg && /[1-9]/.test(ip + (dp || ''))) ip = '−' + ip;
+  return ip + (dp ? ',' + dp : '');
+}
+function prep(cv) {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const w = Math.max(20, Math.round(r.width)), h = Math.max(20, Math.round(r.height));
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+const visible = el => el.getClientRects().length > 0;
+function niceTicks(lo, hi, count) {
+  const span = hi - lo, raw = span / Math.max(1, count), mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const nr = raw / mag, step = (nr < 1.5 ? 1 : nr < 3 ? 2 : nr < 7 ? 5 : 10) * mag;
+  const out = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function hatch(ctx, x, y, w, h) {
+  if (w <= 0 || h <= 0) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.strokeStyle = '#DCE2EC'; ctx.lineWidth = 1;
+  for (let s = -h; s < w; s += 14) { ctx.beginPath(); ctx.moveTo(x + s, y + h); ctx.lineTo(x + s + h, y); ctx.stroke(); }
+  ctx.restore();
+}
+function star(ctx, x, y, r, fill, stroke) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a));
+  }
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = stroke; ctx.stroke();
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+}
+function label(ctx, text, x, y, opt = {}) {          // etiqueta con fondo (texto blanco sobre marino por defecto)
+  ctx.font = (opt.bold === false ? '' : 'bold ') + (opt.size || 16) + 'px ' + FONT;
+  const tw = ctx.measureText(text).width, pad = 7, hh = (opt.size || 16) + 10;
+  let bx = x - tw / 2 - pad;
+  if (opt.minX !== undefined) bx = Math.max(opt.minX, bx);
+  if (opt.maxX !== undefined) bx = Math.min(opt.maxX - tw - 2 * pad, bx);
+  roundRect(ctx, bx, y - hh / 2, tw + 2 * pad, hh, 6);
+  ctx.fillStyle = opt.bg || C.navy; ctx.fill();
+  ctx.fillStyle = opt.fg || '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, bx + pad, y + 1);
+  return { x: bx, w: tw + 2 * pad, h: hh };
+}
+// Siguiente fotograma: requestAnimationFrame, con setTimeout de respaldo si rAF está en pausa
+// (pestaña en segundo plano, diapositiva fuera de pantalla...). Así una animación nunca bloquea la demo.
+function nextFrame(cb) {
+  let done = false;
+  const f = () => { if (!done) { done = true; cb(); } };
+  requestAnimationFrame(f); setTimeout(f, 40);
+}
+function safely(fn) { try { fn(); } catch (e) { console.error(e); } }
+function say(el, html) { el.innerHTML = html; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+function makeLUT(stops) {
+  const rgb = stops.map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+  const lut = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const x = i / 255 * (rgb.length - 1), k = Math.min(rgb.length - 2, Math.floor(x)), f = x - k;
+    for (let c = 0; c < 3; c++) lut[i * 3 + c] = Math.round(rgb[k][c] + (rgb[k + 1][c] - rgb[k][c]) * f);
+  }
+  return lut;
+}
+const LUT_COST = makeLUT(['#F7F9FC', '#D3DDEC', '#9EB0CF', '#6e80a9', '#4d5f80', '#2D3B5A', '#1B2440']);
+const LUT_SD = makeLUT(['#F8F7FF', '#DCD9FF', '#B3ADFF', '#8C84FF', '#6C63FF', '#4A42C4', '#2E2880']);
+const LUT_ERR = makeLUT(['#FFFAF5', '#FBE2CB', '#F7C49A', '#F4A261', '#D77D3A', '#A85A20', '#6E3A12']);
+function lutColor(lut, t) { const i = Math.max(0, Math.min(255, Math.round(t * 255))) * 3; return `rgb(${lut[i]},${lut[i + 1]},${lut[i + 2]})`; }
+function swatch(kind) {
+  const s = {
+    truth: `<svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" stroke="${C.navy}" stroke-width="3" stroke-dasharray="7 5"/></svg>`,
+    poly: `<svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" stroke="${C.orange}" stroke-width="4"/></svg>`,
+    rbf: `<svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" stroke="${C.cyan}" stroke-width="4"/></svg>`,
+    krig: `<svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" stroke="${C.purple}" stroke-width="4"/></svg>`,
+    band: `<svg width="34" height="16"><rect x="1" y="1" width="32" height="14" rx="3" fill="rgba(108,99,255,0.20)"/></svg>`,
+    pts: `<svg width="18" height="18"><circle cx="9" cy="9" r="6.5" fill="${C.navy}" stroke="#fff" stroke-width="2"/></svg>`,
+    best: `<svg width="20" height="20" viewBox="-10 -10 20 20"><polygon points="${Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 3.8 : 8.5; return (r * Math.cos(a)).toFixed(2) + ',' + (r * Math.sin(a)).toFixed(2); }).join(' ')}" fill="${C.yellow}" stroke="${C.navy}" stroke-width="1.6"/></svg>`,
+  };
+  return s[kind];
+}
+
+// ---------- pasos (común a las dos pestañas) ----------
+function showSteps(root, k) {
+  for (const el of $$('[data-steps]', root)) el.hidden = !el.dataset.steps.split(' ').includes(String(k));
+}
+function setStepper(root, k) {
+  for (const b of $$('.st', root)) {
+    const s = +b.dataset.step;
+    if (s === k) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    b.classList.toggle('done', s < k);
+  }
+}
+function setCost(p, n, extra) {
+  const hrs = (n + extra) * H_SIM;
+  $('#' + p + 'n').textContent = n;
+  $('#' + p + 'h').textContent = fmtNum(Math.floor(hrs + 1e-9)) + ' h';
+  $('#' + p + 'd').textContent = hrs >= 24 ? '(≈ ' + fmtNum(hrs / 24, 1) + ' días)' : '';
+}
+
+// =====================================================================
+// UNA VARIABLE
+// =====================================================================
+const STEPS1 = [null,
+  { t: '¿Qué sabes con unas pocas simulaciones?', d: 'Cada simulación FEM de la zapata tarda unas 4 horas. Haz clic en el gráfico para simular un diámetro, o lanza un plan de 6.' },
+  { t: '¿Qué hay entre los puntos?', d: 'Un modelo subrogado rellena los huecos entre simulaciones. Elige uno y fíjate en su error de validación.' },
+  { t: '¿Dónde simulo ahora?', d: 'El kriging sabe dónde duda. Úsalo para elegir la siguiente simulación: cada clic son otras 4 h.' },
+  { t: '¿Acertó el modelo?', d: 'En la vida real nunca ves la curva verdadera. Aquí puedes revelarla y ver qué pasa fuera del rango simulado.' },
+];
+const ELL_LO = 0.02, ELL_HI = 2.5;                 // ℓ normalizado (×12 m)
+const RBF_LO = 0.02, RBF_HI = 0.5;
+const S1 = {
+  step: 1, model: 'poly', pts: [], showTruth: false, extended: false,
+  poly: { deg: 3 }, rbf: { w: 0.1 }, krig: { auto: true, ell: 0.15, kern: 'se', band: true },
+  acq: null, acqCurve: null, eiIter: 0, last: -1, busy: false, anim: null, hover: null,
+  fit: {}, curve: null, curves: null, view: null, metrics: {}, hoursExtra: 0,
+};
+const T1 = Array.from({ length: 401 }, (_, i) => i / 400);   // rejilla densa oculta (dominio de diseño)
+const Y1 = T1.map(SG.truth1);
+const TRUE_MIN1 = (() => { let b = 0; for (let i = 1; i < Y1.length; i++) if (Y1[i] < Y1[b]) b = i; return { t: T1[b], y: Y1[b] }; })();
+
+// lo que se dibuja depende del paso
+const model1 = () => (S1.step === 3 ? 'krig' : S1.model);
+const ext1 = () => S1.step === 4 && S1.extended;
+const truthOn1 = () => S1.step === 4 && S1.showTruth;
+
+function makeView1D() {
+  const e = ext1(), tv0 = e ? -0.5 : 0, tv1 = e ? 1.5 : 1;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i <= 400; i++) { const v = SG.truth1(tv0 + (tv1 - tv0) * i / 400); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const span = hi - lo;
+  return e ? { tv0, tv1, y0: lo - 0.25 * span, y1: hi + 0.22 * span }
+           : { tv0, tv1, y0: lo - 0.45 * span, y1: hi + 0.55 * span };
+}
+function ell2m(l) { return l * (SG.DOM1.hi - SG.DOM1.lo); }
+function sliderToLog(v, lo, hi) { return lo * Math.pow(hi / lo, v / 1000); }
+function logToSlider(x, lo, hi) { return Math.round(1000 * Math.log(x / lo) / Math.log(hi / lo)); }
+
+function refit1D() {
+  const n = S1.pts.length, t = S1.pts.map(p => p.t), y = S1.pts.map(p => p.y), X = t.map(v => [v]);
+  const F = {};
+  if (n >= 1) { F.poly = SG.polyFit(t, y, S1.poly.deg); F.rbf = SG.rbfFit(X, y, S1.rbf.w); }
+  S1.curve = null;
+  if (n >= 2) {
+    const A = SG.gpFitAuto(X, y, S1.krig.kern, { lo: ELL_LO, hi: ELL_HI, steps: 70 });
+    S1.curve = A.curve;
+    if (S1.krig.auto) { F.krig = A.model; S1.krig.ell = A.model.ell[0]; }
+    else F.krig = SG.gpFit(X, y, [S1.krig.ell], S1.krig.kern);
+  }
+  S1.fit = F;
+  syncEll1D();
+  // métricas: frente a la realidad (rejilla densa oculta) y LOO (lo único disponible en la vida real)
+  const M = {};
+  const evalers = {
+    poly: { pred: tt => SG.polyEval(F.poly, tt), fit: (Xi, yi) => SG.polyFit(Xi.map(a => a[0]), yi, S1.poly.deg), at: (m, x) => SG.polyEval(m, x[0]) },
+    rbf: { pred: tt => SG.rbfEval(F.rbf, [tt]), fit: (Xi, yi) => SG.rbfFit(Xi, yi, S1.rbf.w), at: (m, x) => SG.rbfEval(m, x) },
+    krig: { pred: tt => SG.gpPredict(F.krig, [tt])[0], fit: (Xi, yi) => SG.gpFit(Xi, yi, F.krig.ell, S1.krig.kern), at: (m, x) => SG.gpPredict(m, x)[0] },
+  };
+  for (const k of Object.keys(F)) {
+    const P = T1.map(evalers[k].pred);
+    let looV = NaN;
+    try { looV = SG.loo(X, y, evalers[k].fit, evalers[k].at); } catch (e) { looV = NaN; }
+    M[k] = { rmse: SG.rmse(P, Y1), r2: SG.r2(P, Y1), loo: looV };
+  }
+  S1.metrics = M;
+  computeCurves1D();
+  computeAcq1D();
+}
+function computeCurves1D() {
+  S1.view = makeView1D();
+  const V = S1.view, N = 500, F = S1.fit;
+  const ts = Array.from({ length: N + 1 }, (_, i) => V.tv0 + (V.tv1 - V.tv0) * i / N);
+  const c = { ts, truth: ts.map(SG.truth1) };
+  if (F.poly) c.poly = ts.map(t => SG.polyEval(F.poly, t));
+  if (F.rbf) c.rbf = ts.map(t => SG.rbfEval(F.rbf, [t]));
+  if (F.krig) { c.km = []; c.ks = []; for (const t of ts) { const [m, s] = SG.gpPredict(F.krig, [t]); c.km.push(m); c.ks.push(s); } }
+  S1.curves = c;
+}
+function computeAcq1D() {
+  S1.acqCurve = null;
+  const m = S1.fit.krig;
+  if (!m) return;
+  const kind = S1.acq === 'ei' ? 'ei' : 'sigma';
+  const fmin = Math.min(...S1.pts.map(p => p.y));
+  const ts = [], vals = [];
+  for (let i = 0; i <= 600; i++) {
+    const t = i / 600, [mu, sd] = SG.gpPredict(m, [t]);
+    ts.push(t); vals.push(kind === 'ei' ? SG.expectedImprovement(mu, sd, fmin) : sd);
+  }
+  let b = 0; for (let i = 1; i < vals.length; i++) if (vals[i] > vals[b]) b = i;
+  S1.acqCurve = { kind, ts, vals, best: b };
+}
+
+// ---------- dibujo 1D ----------
+function draw1D() {
+  const cv = $('#p1'); if (!visible(cv)) return;
+  if (!S1.curves) computeCurves1D();
+  const { ctx, w, h } = prep(cv);
+  const M = { l: 88, r: 20, t: 18, b: 64 };
+  const pw = w - M.l - M.r, ph = h - M.t - M.b, V = S1.view, st = S1.step, mdl = model1(), ext = ext1();
+  const X = t => M.l + (t - V.tv0) / (V.tv1 - V.tv0) * pw;
+  const span = V.y1 - V.y0;
+  const Y = v => M.t + (V.y1 - Math.max(V.y0 - 5 * span, Math.min(V.y1 + 5 * span, v))) / span * ph;
+  S1.geom = { M, pw, ph, X, Y };
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  if (ext) {
+    ctx.fillStyle = '#EEF1F6';
+    ctx.fillRect(M.l, M.t, X(0) - M.l, ph); ctx.fillRect(X(1), M.t, M.l + pw - X(1), ph);
+    hatch(ctx, M.l, M.t, X(0) - M.l, ph); hatch(ctx, X(1), M.t, M.l + pw - X(1), ph);
+  }
+  // rejilla y ejes
+  ctx.lineWidth = 1; ctx.strokeStyle = C.grid; ctx.fillStyle = C.slate; ctx.font = '16px ' + FONT;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const v of niceTicks(V.y0, V.y1, Math.max(3, Math.round(ph / 75)))) {
+    const yy = Math.round(Y(v)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(M.l, yy); ctx.lineTo(M.l + pw, yy); ctx.stroke();
+    ctx.fillText(fmtNum(v), M.l - 10, yy);
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const D of niceTicks(SG.to1(V.tv0), SG.to1(V.tv1), Math.max(4, Math.round(pw / 85)))) {
+    const xx = Math.round(X(SG.from1(D))) + 0.5;
+    ctx.beginPath(); ctx.moveTo(xx, M.t); ctx.lineTo(xx, M.t + ph); ctx.stroke();
+    ctx.fillText(fmtNum(D), xx, M.t + ph + 8);
+  }
+  ctx.font = 'bold 18px ' + FONT; ctx.fillStyle = C.navy;
+  ctx.fillText('Diámetro de la zapata D (m)', M.l + pw / 2, M.t + ph + 34);
+  ctx.save(); ctx.translate(20, M.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'middle';
+  ctx.fillText('Coste equivalente (k€)', 0, 0); ctx.restore();
+  ctx.strokeStyle = '#B9C3D3'; ctx.strokeRect(M.l + 0.5, M.t + 0.5, pw - 1, ph - 1);
+  if (ext) {
+    ctx.strokeStyle = C.slate; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5;
+    for (const tb of [0, 1]) { ctx.beginPath(); ctx.moveTo(X(tb), M.t); ctx.lineTo(X(tb), M.t + ph); ctx.stroke(); }
+    ctx.setLineDash([]);
+    ctx.font = 'bold 17px ' + FONT; ctx.fillStyle = C.slate; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+    ctx.fillText('Extrapolación', (M.l + X(0)) / 2, M.t + 10); ctx.fillText('Extrapolación', (X(1) + M.l + pw) / 2, M.t + 10);
+    ctx.font = '16px ' + FONT;
+    ctx.fillText('sin simulaciones', (M.l + X(0)) / 2, M.t + 32); ctx.fillText('sin simulaciones', (X(1) + M.l + pw) / 2, M.t + 32);
+    ctx.fillText('dominio de diseño (15–27 m)', (X(0) + X(1)) / 2, M.t + 10);
+  }
+  ctx.font = 'italic 15px ' + FONT; ctx.fillStyle = C.slate; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+  ctx.fillText('función sintética ilustrativa', M.l + pw - 8, M.t + ph - 6);
+
+  // curvas (recortadas al área del gráfico): solo el modelo elegido
+  const c = S1.curves;
+  ctx.save(); ctx.beginPath(); ctx.rect(M.l, M.t, pw, ph); ctx.clip();
+  const line = (vals, color, width, dash) => {
+    ctx.beginPath();
+    for (let i = 0; i < c.ts.length; i++) { const x = X(c.ts[i]), y = Y(vals[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.lineJoin = 'round'; ctx.stroke(); ctx.setLineDash([]);
+  };
+  if (truthOn1()) line(c.truth, C.navy, 3, [10, 7]);
+  if (st >= 2) {
+    if (mdl === 'krig' && c.km && (st === 3 || S1.krig.band)) {
+      ctx.beginPath();
+      for (let i = 0; i < c.ts.length; i++) { const x = X(c.ts[i]), y = Y(c.km[i] + 2 * c.ks[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      for (let i = c.ts.length - 1; i >= 0; i--) ctx.lineTo(X(c.ts[i]), Y(c.km[i] - 2 * c.ks[i]));
+      ctx.closePath(); ctx.fillStyle = 'rgba(108,99,255,0.17)'; ctx.fill();
+    }
+    if (mdl === 'poly' && c.poly) line(c.poly, C.orange, 3.5);
+    if (mdl === 'rbf' && c.rbf) line(c.rbf, C.cyan, 3.5);
+    if (mdl === 'krig' && c.km) line(c.km, C.purple, 3.5);
+  }
+  ctx.restore();
+
+  // aviso de polinomio fuera de escala
+  if (st >= 2 && mdl === 'poly' && c.poly && ext) {
+    let outL = false, outR = false;
+    for (let i = 0; i < c.ts.length; i++) {
+      const out = c.poly[i] > V.y1 || c.poly[i] < V.y0;
+      if (out && c.ts[i] < 0) outL = true; if (out && c.ts[i] > 1) outR = true;
+    }
+    const txt = 'el polinomio se sale de la escala';
+    if (outL) label(ctx, txt, (M.l + X(0)) / 2, M.t + 66, { bg: C.orange, fg: C.navy, size: 15, minX: M.l + 4 });
+    if (outR) label(ctx, txt, (X(1) + M.l + pw) / 2, M.t + 66, { bg: C.orange, fg: C.navy, size: 15, maxX: M.l + pw - 4 });
+  }
+  // mínimo real
+  if (truthOn1()) {
+    const x = X(TRUE_MIN1.t), y = Y(TRUE_MIN1.y);
+    ctx.fillStyle = C.navy; ctx.beginPath(); ctx.moveTo(x, y + 6); ctx.lineTo(x - 8, y + 20); ctx.lineTo(x + 8, y + 20); ctx.closePath(); ctx.fill();
+    ctx.font = 'bold 15px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText('mínimo real', x, y + 23);
+  }
+  // simulaciones
+  const best = S1.pts.length ? S1.pts.reduce((a, b) => (b.y < a.y ? b : a)) : null;
+  S1.pts.forEach((p, i) => {
+    const x = X(p.t), y = Y(p.y);
+    if (i === S1.last) { ctx.beginPath(); ctx.arc(x, y, 13, 0, 2 * Math.PI); ctx.strokeStyle = C.yellow; ctx.lineWidth = 4; ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, 2 * Math.PI); ctx.fillStyle = C.navy; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+  });
+  if (best && st >= 3) star(ctx, X(best.t), Y(best.y) - 24, 11, C.yellow, C.navy);
+  // animación "calculando..."
+  if (S1.anim) {
+    const x = X(S1.anim.t), p = S1.anim.p || 0;
+    ctx.strokeStyle = C.navy; ctx.setLineDash([5, 5]); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, M.t); ctx.lineTo(x, M.t + ph); ctx.stroke(); ctx.setLineDash([]);
+    const ty = M.t + ph * 0.5;
+    ctx.beginPath(); ctx.arc(x, ty, 10 + 8 * Math.sin(p * Math.PI * 4) ** 2, 0, 2 * Math.PI); ctx.strokeStyle = C.yellow; ctx.lineWidth = 4; ctx.stroke();
+    const lb = label(ctx, 'Simulando FEM… ' + fmtNum(p * H_SIM, 1) + ' h / 4 h', x, M.t + 26, { minX: M.l + 4, maxX: M.l + pw - 4, size: 16 });
+    ctx.fillStyle = '#E3E8F0'; ctx.fillRect(lb.x, M.t + 26 + lb.h / 2 + 3, lb.w, 6);
+    ctx.fillStyle = C.yellow; ctx.fillRect(lb.x, M.t + 26 + lb.h / 2 + 3, lb.w * p, 6);
+  }
+  // lectura al pasar el ratón
+  if (S1.hover !== null && !S1.anim && S1.pts.length) {
+    const t = S1.hover, x = X(t);
+    ctx.strokeStyle = 'rgba(77,95,128,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, M.t); ctx.lineTo(x, M.t + ph); ctx.stroke();
+    const rows = ['D = ' + fmtNum(SG.to1(t), 1) + ' m'];
+    if (st >= 2) {
+      if (mdl === 'krig' && S1.fit.krig) { const [m, s] = SG.gpPredict(S1.fit.krig, [t]); rows.push('Kriging: ' + fmtNum(m) + ' ± ' + fmtNum(2 * s) + ' k€'); }
+      if (mdl === 'poly' && S1.fit.poly) rows.push('Polinomio: ' + fmtNum(SG.polyEval(S1.fit.poly, t)) + ' k€');
+      if (mdl === 'rbf' && S1.fit.rbf) rows.push('RBF: ' + fmtNum(SG.rbfEval(S1.fit.rbf, [t])) + ' k€');
+    } else if (t >= 0 && t <= 1) rows.push('Clic: simular aquí (4 h)');
+    if (truthOn1()) rows.push('Realidad: ' + fmtNum(SG.truth1(t)) + ' k€');
+    ctx.font = '16px ' + FONT;
+    const bw = Math.max(...rows.map(r => ctx.measureText(r).width)) + 20, bh = rows.length * 21 + 12;
+    let bx = x + 14; if (bx + bw > M.l + pw - 4) bx = x - 14 - bw;
+    ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.strokeStyle = '#B9C3D3';
+    roundRect(ctx, bx, M.t + 8, bw, bh, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = C.navy; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    rows.forEach((r, i) => { ctx.font = (i === 0 ? 'bold ' : '') + '16px ' + FONT; ctx.fillText(r, bx + 10, M.t + 15 + i * 21); });
+  }
+  // pista cuando no hay simulaciones
+  if (!S1.pts.length && !S1.anim) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.navy;
+    ctx.font = 'bold 24px ' + FONT; ctx.fillText(st === 1 ? 'Haz clic aquí para lanzar tu primera simulación FEM' : 'Todavía no hay simulaciones', M.l + pw / 2, M.t + ph / 2 - 16);
+    ctx.font = '18px ' + FONT; ctx.fillStyle = C.slate;
+    ctx.fillText(st === 1 ? 'o lanza un plan de 6 desde el panel. Cada simulación ≈ 4 h de cálculo.' : 'Haz clic en el gráfico o vuelve al paso 1.', M.l + pw / 2, M.t + ph / 2 + 18);
+  }
+  if (st === 3) drawStrip1D();
+}
+function drawStrip1D() {
+  const cv = $('#strip1'); if (!visible(cv) || !S1.geom) return;
+  const { ctx, w, h } = prep(cv);
+  const g = S1.geom, M = { l: g.M.l, r: g.M.r, t: 30, b: 6 }, pw = w - M.l - M.r, ph = h - M.t - M.b;
+  const X = g.X;
+  ctx.fillStyle = '#FBFCFE'; ctx.fillRect(M.l, M.t, pw, ph);
+  ctx.strokeStyle = '#B9C3D3'; ctx.lineWidth = 1; ctx.strokeRect(M.l + 0.5, M.t + 0.5, pw - 1, ph - 1);
+  const A = S1.acqCurve;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.navy; ctx.font = 'bold 17px ' + FONT;
+  if (!A) {
+    ctx.fillText('¿Dónde duda el modelo?', M.l, 14);
+    ctx.font = '16px ' + FONT; ctx.fillStyle = C.slate; ctx.textAlign = 'center';
+    ctx.fillText('Necesita al menos 2 simulaciones', M.l + pw / 2, M.t + ph / 2);
+    return;
+  }
+  const isEI = A.kind === 'ei', col = isEI ? C.purple : C.cyan;
+  ctx.fillText(isEI ? 'Mejora esperada EI(x): dónde puede estar el mínimo' : 'Incertidumbre σ(x): dónde más duda el kriging', M.l, 14);
+  const vmax = Math.max(1e-9, A.vals[A.best]);
+  const Y = v => M.t + ph - v / vmax * (ph - 8);
+  ctx.beginPath(); ctx.moveTo(X(A.ts[0]), Y(0));
+  for (let i = 0; i < A.ts.length; i++) ctx.lineTo(X(A.ts[i]), Y(A.vals[i]));
+  ctx.lineTo(X(A.ts[A.ts.length - 1]), Y(0)); ctx.closePath();
+  ctx.fillStyle = isEI ? 'rgba(108,99,255,0.25)' : 'rgba(0,180,216,0.22)'; ctx.fill();
+  ctx.beginPath(); for (let i = 0; i < A.ts.length; i++) { const x = X(A.ts[i]), y = Y(A.vals[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke();
+  const bx = X(A.ts[A.best]);
+  ctx.setLineDash([5, 4]); ctx.strokeStyle = C.navy; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(bx, M.t); ctx.lineTo(bx, M.t + ph); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = C.navy; ctx.beginPath(); ctx.moveTo(bx, M.t + 2); ctx.lineTo(bx - 7, M.t - 8); ctx.lineTo(bx + 7, M.t - 8); ctx.closePath(); ctx.fill();
+  ctx.font = '16px ' + FONT; ctx.textAlign = 'right'; ctx.fillStyle = C.navy;
+  ctx.fillText('máximo en D = ' + fmtNum(SG.to1(A.ts[A.best]), 1) + ' m', M.l + pw, 14);
+}
+function legend1D() {
+  const st = S1.step, mdl = model1(), it = [];
+  if (truthOn1()) it.push(swatch('truth') + 'Realidad (en la vida real no la conoces)');
+  it.push(swatch('pts') + 'Simulaciones FEM');
+  if (st >= 2) {
+    if (mdl === 'poly') {
+      const de = S1.fit.poly ? S1.fit.poly.d : S1.poly.deg;
+      it.push(swatch('poly') + 'Polinomio de grado ' + de + (S1.fit.poly && de < S1.poly.deg ? ' (máx. n − 1)' : ''));
+    }
+    if (mdl === 'rbf') it.push(swatch('rbf') + 'RBF gaussiana');
+    if (mdl === 'krig') { it.push(swatch('krig') + 'Kriging'); if (st === 3 || S1.krig.band) it.push(swatch('band') + 'Banda ±2σ: dónde duda'); }
+  }
+  if (st >= 3 && S1.pts.length) it.push(swatch('best') + 'Mejor diseño simulado');
+  $('#leg1').innerHTML = it.map(s => '<span>' + s + '</span>').join('');
+}
+function updateStats1D() {
+  setCost('s1', S1.pts.length, S1.hoursExtra);
+  if (S1.pts.length) {
+    const b = S1.pts.reduce((a, p) => (p.y < a.y ? p : a));
+    $('#best1').textContent = fmtNum(b.y) + ' k€';
+    $('#bestD1').textContent = 'con D = ' + fmtNum(SG.to1(b.t), 1) + ' m';
+  } else { $('#best1').textContent = '—'; $('#bestD1').textContent = ''; }
+}
+function updateMetrics1D() {
+  const mdl = model1(), M = S1.metrics[mdl];
+    $('#loo1').textContent = M && isFinite(M.loo) ? fmtNum(M.loo, 1) + ' k€' : '—';
+  $('#realWrap1').hidden = !truthOn1();
+  $('#real1').textContent = M ? fmtNum(M.rmse, 1) + ' k€' : '—';
+}
+function syncEll1D() {
+  const l = S1.krig.ell;
+  $('#ellVal').textContent = fmtNum(ell2m(l), ell2m(l) < 10 ? 2 : 1) + ' m';
+  $('#ell').value = logToSlider(l, ELL_LO, ELL_HI);
+  drawLL1D();
+}
+function drawLL1D() {
+  const cv = $('#ll1'); if (!visible(cv)) return;
+  const { ctx, w, h } = prep(cv);
+  ctx.fillStyle = '#FBFCFE'; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = C.grid; ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+  ctx.font = '14px ' + FONT; ctx.fillStyle = C.slate; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  if (!S1.curve) { ctx.textBaseline = 'middle'; ctx.fillText('log-verosimilitud: necesita ≥ 2 simulaciones', 8, h / 2); return; }
+  const pts = S1.curve.filter(p => isFinite(p[1]));
+  if (pts.length < 2) return;
+  const xs = pts.map(p => Math.log(p[0])), ys = pts.map(p => p[1]);
+  const ymax = Math.max(...ys), ymin = Math.max(Math.min(...ys), ymax - 30);
+  const x0 = Math.log(ELL_LO), x1 = Math.log(ELL_HI);
+  const X = v => 6 + (v - x0) / (x1 - x0) * (w - 12), Y = v => 22 + (ymax - Math.max(ymin, v)) / Math.max(1e-9, ymax - ymin) * (h - 30);
+  ctx.fillText('log-verosimilitud frente a ℓ (escala log)', 6, 3);
+  ctx.beginPath(); pts.forEach((p, i) => { const x = X(xs[i]), y = Y(ys[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.strokeStyle = C.navy2; ctx.lineWidth = 2; ctx.stroke();
+  const xe = X(Math.log(S1.krig.ell));
+  ctx.strokeStyle = C.purple; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(xe, 20); ctx.lineTo(xe, h - 4); ctx.stroke(); ctx.setLineDash([]);
+  let bi = 0; for (let i = 1; i < ys.length; i++) if (ys[i] > ys[bi]) bi = i;
+  ctx.beginPath(); ctx.arc(X(xs[bi]), Y(ys[bi]), 4.5, 0, 2 * Math.PI); ctx.fillStyle = C.purple; ctx.fill();
+}
+function redraw1D() { updateStats1D(); updateMetrics1D(); legend1D(); draw1D(); }
+
+// ---------- cambiar de paso y de modelo ----------
+function hint1(k) {
+  const n = S1.pts.length;
+  if (k === 1) return n ? 'Tienes <b>' + n + ' simulaciones</b> (' + fmtNum(n * H_SIM) + ' h de cálculo). ¿Cuánto costará un diámetro que no has simulado? Pasa al paso 2.'
+                        : 'Aún no hay simulaciones: <b>no sabemos nada</b> del coste. Haz clic en el gráfico o lanza un plan.';
+  if (n < 2) return 'Necesitas al menos <b>2 simulaciones</b>. Vuelve al paso 1 o haz clic en el gráfico.';
+  if (k === 2) return 'Empieza con el <b>polinomio</b> y sube el grado: con grado alto pasa por todos los puntos, pero oscila entre ellos y el error LOO se dispara. Después prueba el <b>kriging</b>.';
+  if (k === 3) return '<b>Donde más dudo</b> mejora el modelo en todo el rango. <b>Buscar el mínimo</b> va a por el diseño más barato: es la optimización bayesiana.';
+  return 'Pulsa <b>Ver la realidad</b> y compara el error real con el LOO. Después <b>amplía el rango</b> y cambia de modelo: ¿qué hace cada uno fuera del rango simulado?';
+}
+function setStep1(k, quiet) {
+  k = Math.max(1, Math.min(4, k));
+  S1.step = k; S1.hover = null;
+  const pane = $('#pane1d');
+  setStepper(pane, k); showSteps(pane, k);
+  $('#pc1').textContent = 'Paso ' + k + ' de 4';
+  $('#pt1').textContent = STEPS1[k].t;
+  $('#pd1').textContent = STEPS1[k].d;
+  $('#strip1').hidden = k !== 3;
+  $('#prev1').disabled = k === 1;
+  const nx = $('#next1');
+  nx.textContent = k < 4 ? 'Siguiente →' : 'Dos variables →';
+  nx.hidden = k === 4 && document.body.classList.contains('notabs');   // en la presentación, 2D es otra diapositiva
+  computeCurves1D(); computeAcq1D();
+  redraw1D();
+  if (!quiet) say($('#msg1'), hint1(k));
+}
+function setModel1(m) {
+  S1.model = m;
+  for (const b of $$('#seg1 button')) b.setAttribute('aria-pressed', String(b.dataset.m === m));
+  for (const p of $$('#pane1d .param')) p.hidden = p.dataset.m !== m;
+  redraw1D();
+}
+function msgExt1() {
+  const m = model1();
+  if (m === 'poly') return '<b>Fuera del rango simulado el polinomio se dispara.</b> Ningún modelo sabe lo que pasa donde no hay datos. Regla: <b>no extrapoles</b>.';
+  if (m === 'rbf') return 'Fuera del rango la RBF vuelve a la media de las simulaciones, <b>sin avisar</b>: no tiene banda de incertidumbre. Regla: <b>no extrapoles</b>.';
+  return 'Fuera del rango el kriging vuelve a la media y su <b>banda se abre</b>: al menos avisa de que no sabe. Pero ni la banda tiene por qué contener la realidad. Regla: <b>no extrapoles</b>.';
+}
+function msgModel1() {
+  const m = S1.model;
+  if (S1.step === 4 && S1.extended) return msgExt1();
+  if (m === 'poly') { msgPoly1D(false); return null; }
+  if (m === 'rbf') return 'RBF gaussiana: una campana en cada simulación. Pasa por todos los puntos, pero <b>no dice cuánto duda</b> y la anchura la eliges tú. Muévela y mira el error LOO.';
+  return 'Kriging: pasa por todas las simulaciones y además dibuja una <b>banda ±2σ</b>, estrecha junto a los puntos y ancha lejos de ellos. Compara su error LOO con el del polinomio.';
+}
+
+// ---------- acciones 1D ----------
+function setBusy1D(b) {
+  S1.busy = b;
+  for (const id of ['btnRand', 'btnLhs', 'btnSig1', 'btnEI1', 'btnReset1']) $('#' + id).disabled = b;
+}
+function animate1D(t, dur) {
+  return new Promise(res => {
+    const t0 = performance.now();
+    S1.anim = { t, p: 0 };
+    const step = () => {
+      const p = Math.max(0, Math.min(1, (performance.now() - t0) / dur));
+      S1.anim.p = p; S1.hoursExtra = p;
+      safely(() => { updateStats1D(); draw1D(); });
+      if (p < 1) nextFrame(step); else { S1.anim = null; S1.hoursExtra = 0; res(); }
+    };
+    nextFrame(step);
+  });
+}
+async function simulate1D(t, dur = 650) {
+  await animate1D(t, dur);
+  S1.pts.push({ t, y: SG.truth1(t) });
+  S1.last = S1.pts.length - 1;
+  refit1D(); redraw1D();
+}
+function tooClose1D(t) { return S1.pts.some(p => Math.abs(p.t - t) < 0.004); }
+async function clickSim1D(t) {
+  if (S1.busy) return;
+  if (t < 0 || t > 1) { say($('#msg1'), 'Solo simulamos dentro del <b>dominio de diseño (15–27 m)</b>. Fuera de él no hay datos: eso es justo lo que enseña «Ampliar el rango» en el paso 4.'); return; }
+  if (tooClose1D(t)) { say($('#msg1'), 'Ya hay una simulación ahí. El FEM es <b>determinista</b>: repetirla daría exactamente el mismo resultado y costaría otras 4 h.'); return; }
+  setBusy1D(true);
+  try { await simulate1D(t); } finally { setBusy1D(false); }
+  const n = S1.pts.length, p = S1.pts[n - 1];
+  const where = 'D = ' + fmtNum(SG.to1(p.t), 1) + ' m → <b>' + fmtNum(p.y) + ' k€</b>. ';
+  if (n === 1) say($('#msg1'), 'Primera simulación: ' + where + '<b>4 h</b> para conocer el coste de un solo diámetro. Lanza alguna más.');
+  else if (S1.step === 1) say($('#msg1'), 'Simulación ' + n + ': ' + where + 'Llevas <b>' + fmtNum(n * H_SIM) + ' h</b> de cálculo.');
+  else if (model1() === 'poly' && S1.step === 2) { say($('#msg1'), 'Nueva simulación: ' + where + 'Mira cómo cambia el polinomio.'); msgPoly1D(true); }
+  else say($('#msg1'), 'Nueva simulación: ' + where + (model1() === 'krig' ? 'La banda se estrecha alrededor del nuevo punto.' : 'Mira cómo cambia el modelo.'));
+}
+async function plan1D(kind) {
+  if (S1.busy) return;
+  const n = N_PLAN1;
+  const ts = kind === 'lhs' ? SG.lhs(n, 1, rng).map(p => p[0]) : SG.randomPlan(n, 1, rng).map(p => p[0]);
+  ts.sort((a, b) => a - b);
+  setBusy1D(true);
+  try {
+    S1.pts = []; S1.acq = null; S1.eiIter = 0; S1.last = -1; $('#eiInfo1').textContent = 'Optimización bayesiana: cada clic es una iteración.';
+    refit1D(); redraw1D();
+    for (const t of ts) await simulate1D(t, 170);
+  } finally { setBusy1D(false); }
+  const msgs = {
+    rand: n + ' simulaciones <b>al azar</b>: a veces se amontonan y dejan huecos grandes. Repite y verás que cada vez sale distinto.',
+    lhs: n + ' simulaciones <b>LHS</b>: el rango se divide en ' + n + ' franjas y cae una en cada una. Sin huecos grandes.',
+  };
+  say($('#msg1'), msgs[kind] + ' Coste: <b>' + fmtNum(n * H_SIM) + ' h</b> de cálculo.' + (S1.step === 1 ? ' Ahora pasa al paso 2.' : ''));
+}
+function ensureKrig1D() {
+  if (S1.pts.length < 2) { say($('#msg1'), 'El kriging necesita al menos <b>2 simulaciones</b>. Vuelve al paso 1 y lanza un plan LHS.'); return false; }
+  return true;
+}
+async function nextSigma1D() {
+  if (S1.busy || !ensureKrig1D()) return;
+  S1.acq = 'sigma'; computeAcq1D(); redraw1D();
+  const A = S1.acqCurve, t = A.ts[A.best], smax = A.vals[A.best];
+  if (tooClose1D(t) || smax < 0.05) { say($('#msg1'), 'La incertidumbre ya es prácticamente nula en todo el rango (σ máx ≈ ' + fmtNum(smax, 1) + ' k€). Más simulaciones apenas aportarían.'); return; }
+  setBusy1D(true);
+  try { await simulate1D(t, 750); } finally { setBusy1D(false); }
+  say($('#msg1'), 'He simulado donde el kriging tenía <b>más incertidumbre</b> (σ = ' + fmtNum(smax) + ' k€ en D = ' + fmtNum(SG.to1(t), 1) + ' m). Así se reduce la duda en todo el rango con pocas simulaciones.');
+}
+async function nextEI1D() {
+  if (S1.busy || !ensureKrig1D()) return;
+  S1.acq = 'ei'; computeAcq1D(); redraw1D();
+  const A = S1.acqCurve, t = A.ts[A.best], ei = A.vals[A.best];
+  if (tooClose1D(t) || ei < 0.05) {
+    say($('#msg1'), '<b>EI ≈ 0</b> en todo el rango: el kriging ya no espera mejorar el mejor diseño. La optimización bayesiana ha convergido tras ' + S1.eiIter + ' iteraciones.');
+    return;
+  }
+  setBusy1D(true);
+  try { await simulate1D(t, 850); } finally { setBusy1D(false); }
+  S1.eiIter++;
+  const b = S1.pts.reduce((a, p) => (p.y < a.y ? p : a));
+  $('#eiInfo1').innerHTML = 'Iteraciones de optimización bayesiana: <b>' + S1.eiIter + '</b>';
+  say($('#msg1'), 'Iteración <b>' + S1.eiIter + '</b>: simulo en D = ' + fmtNum(SG.to1(t), 1) + ' m. La EI busca donde la predicción es <b>baja</b> (explotar) o la duda es <b>alta</b> (explorar). Mejor diseño: <b>' + fmtNum(b.y) + ' k€</b>.');
+}
+function msgPoly1D(onlyIfOverfit) {
+  const n = S1.pts.length;
+  if (model1() !== 'poly' || n < 3) return;
+  const d = S1.fit.poly ? S1.fit.poly.d : 0;
+  if (d >= n - 1 && n >= 4) say($('#msg1'), 'Polinomio de grado ' + d + ' con ' + n + ' puntos: pasa <b>exactamente</b> por todas las simulaciones, pero entre ellas oscila. Error 0 en los puntos no es un buen modelo: <b>mira el LOO</b>.');
+  else if (!onlyIfOverfit) say($('#msg1'), 'Polinomio de grado ' + d + ': un ajuste global por mínimos cuadrados. Sube el grado y mira qué pasa con el <b>error LOO</b>.');
+}
+
+// ---------- eventos 1D ----------
+function hookup1D() {
+  const cv = $('#p1');
+  const tFromEvent = e => { const r = cv.getBoundingClientRect(), g = S1.geom; const x = e.clientX - r.left; if (!g) return null; return S1.view.tv0 + (x - g.M.l) / g.pw * (S1.view.tv1 - S1.view.tv0); };
+  cv.addEventListener('click', e => {
+    const g = S1.geom, r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (!g || x < g.M.l || x > g.M.l + g.pw || y < g.M.t || y > g.M.t + g.ph) return;
+    clickSim1D(tFromEvent(e));
+  });
+  cv.addEventListener('mousemove', e => {
+    const g = S1.geom, r = cv.getBoundingClientRect(), x = e.clientX - r.left;
+    S1.hover = (g && x >= g.M.l && x <= g.M.l + g.pw) ? tFromEvent(e) : null;
+    if (!S1.anim) draw1D();
+  });
+  cv.addEventListener('mouseleave', () => { S1.hover = null; if (!S1.anim) draw1D(); });
+
+  $$('#pane1d .st').forEach(b => b.addEventListener('click', () => setStep1(+b.dataset.step)));
+  $('#prev1').addEventListener('click', () => setStep1(S1.step - 1));
+  $('#next1').addEventListener('click', () => { if (S1.step < 4) setStep1(S1.step + 1); else selectTab('2d'); });
+
+  $('#btnRand').addEventListener('click', () => plan1D('rand'));
+  $('#btnLhs').addEventListener('click', () => plan1D('lhs'));
+  $('#btnReset1').addEventListener('click', () => {
+    if (S1.busy) return;
+    S1.pts = []; S1.acq = null; S1.eiIter = 0; S1.last = -1;
+    $('#eiInfo1').textContent = 'Optimización bayesiana: cada clic es una iteración.';
+    refit1D(); redraw1D();
+    say($('#msg1'), 'Sin simulaciones: no sabemos nada del coste. Haz clic en el gráfico o lanza un plan.');
+  });
+
+  const after = () => { refit1D(); redraw1D(); };
+  $$('#seg1 button').forEach(b => b.addEventListener('click', () => {
+    setModel1(b.dataset.m);
+    const m = msgModel1(); if (m) say($('#msg1'), m);
+  }));
+  $('#deg').addEventListener('input', e => { S1.poly.deg = +e.target.value; $('#degVal').textContent = S1.poly.deg; after(); msgPoly1D(false); });
+  const rbfW = $('#rbfW');
+  const updRbf = () => { S1.rbf.w = sliderToLog(+rbfW.value, RBF_LO, RBF_HI); $('#rbfVal').textContent = fmtNum(ell2m(S1.rbf.w), 1) + ' m'; };
+  rbfW.value = logToSlider(S1.rbf.w, RBF_LO, RBF_HI); updRbf();
+  rbfW.addEventListener('input', () => {
+    updRbf(); after();
+    say($('#msg1'), 'Anchura de la RBF: muy estrecha, picos aislados en cada punto; muy ancha, oscilaciones. La eliges tú, y el error LOO te dice si aciertas.');
+  });
+  $('#cBand').addEventListener('change', e => { S1.krig.band = e.target.checked; redraw1D(); });
+  $$('input[name=kern]').forEach(r => r.addEventListener('change', e => {
+    S1.krig.kern = e.target.value; after();
+    say($('#msg1'), e.target.value === 'm52' ? 'Matérn 5/2: supone una respuesta algo menos suave que el cuadrático exponencial. Es el núcleo más usado en optimización bayesiana.'
+      : 'Cuadrático exponencial (gaussiano): supone una respuesta muy suave (infinitamente derivable).');
+  }));
+  $('#cAuto').addEventListener('change', e => { S1.krig.auto = e.target.checked; after(); });
+  $('#ell').addEventListener('input', e => {
+    S1.krig.ell = sliderToLog(+e.target.value, ELL_LO, ELL_HI); S1.krig.auto = false; $('#cAuto').checked = false;
+    after();
+    say($('#msg1'), 'ℓ manual: con ℓ pequeña el kriging vuelve a la media entre puntos (no generaliza); con ℓ grande se vuelve rígido. La <b>máxima verosimilitud</b> elige ℓ por ti (punto morado de la curva).');
+  });
+  $('#more1').addEventListener('toggle', drawLL1D);
+
+  $('#btnSig1').addEventListener('click', nextSigma1D);
+  $('#btnEI1').addEventListener('click', nextEI1D);
+  $('#btnTruth1').addEventListener('click', () => {
+    S1.showTruth = !S1.showTruth;
+    $('#btnTruth1').textContent = S1.showTruth ? 'Ocultar realidad' : 'Ver la realidad';
+    redraw1D();
+    if (S1.showTruth) say($('#msg1'), 'Esta es la «realidad» (línea discontinua). <b>En la vida real nunca la conoces</b>: solo tienes las simulaciones. Por eso se valida con el error LOO.');
+  });
+  $('#btnExt1').addEventListener('click', () => {
+    S1.extended = !S1.extended;
+    $('#btnExt1').textContent = S1.extended ? 'Volver al rango' : 'Ampliar el rango';
+    computeCurves1D(); redraw1D();
+    if (S1.extended) say($('#msg1'), msgExt1());
+  });
+}
+
+// =====================================================================
+// DOS VARIABLES
+// =====================================================================
+const STEPS2 = [null,
+  { t: '¿Dónde pongo las simulaciones?', d: 'Tres formas de repartir el mismo número de simulaciones entre diámetro y canto. Las marcas de los bordes indican qué valores de cada variable se prueban.' },
+  { t: '¿Qué ha aprendido el surrogado?', d: 'Izquierda: el coste que predice el kriging. Derecha: dónde duda. Haz clic en un mapa para simular ese diseño, o deja que elija el kriging.' },
+  { t: '¿Se parece a la realidad?', d: 'La realidad tiene una resonancia (D ≈ 19,6 m) y una zona de canto insuficiente. ¿Las ha encontrado tu plan?' },
+  { t: '¿Por qué merece la pena?', d: 'Una vez entrenado, el surrogado evalúa miles de diseños en milisegundos. Después se comprueba el mejor con una simulación real.' },
+];
+const G = 61;                                          // resolución de los mapas
+const GRID_DIMS = { 9: [3, 3], 12: [4, 3], 16: [4, 4], 20: [5, 4], 25: [5, 5], 30: [6, 5], 36: [6, 6] };
+const ERR_MAX = 100;                                   // escala fija del mapa de error (k€)
+const S2 = {
+  step: 1, n: 16, plans: null, sel: 'lhs', pts: [], acq: null, view3: 'truth',
+  busy: false, model: null, grid: null, metrics: null, speed: null, anim: null, last: -1, init: false, img: {},
+};
+const T2 = new Float64Array(G * G);
+let T2min = Infinity, T2max = -Infinity, TRUE_MIN2 = null;
+for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+  const v = SG.truth2(i / (G - 1), j / (G - 1)); T2[j * G + i] = v;
+  if (v < T2min) { T2min = v; TRUE_MIN2 = [i / (G - 1), j / (G - 1)]; }
+  T2max = Math.max(T2max, v);
+}
+const LEVELS2 = niceTicks(T2min, T2max, 9).filter(v => v > T2min && v < T2max);
+const CONT_TRUTH = LEVELS2.map(L => SG.contourSegments(T2, G, G, L));
+
+const GAMMA_COST = 0.5;                                // escala de color no lineal: más contraste en la zona de coste bajo
+function imgFrom(vals, lut, vmin, vmax, gamma = 1) {
+  const cv = document.createElement('canvas'); cv.width = G; cv.height = G;
+  const ctx = cv.getContext('2d'), im = ctx.createImageData(G, G);
+  for (let r = 0; r < G; r++) for (let i = 0; i < G; i++) {
+    const v = vals[(G - 1 - r) * G + i], t = Math.pow(Math.max(0, Math.min(1, (v - vmin) / (vmax - vmin || 1))), gamma);
+    const k = Math.round(t * 255) * 3, o = (r * G + i) * 4;
+    im.data[o] = lut[k]; im.data[o + 1] = lut[k + 1]; im.data[o + 2] = lut[k + 2]; im.data[o + 3] = 255;
+  }
+  ctx.putImageData(im, 0, 0);
+  return cv;
+}
+function genPlans2D() {
+  const n = S2.n, [nx, ny] = GRID_DIMS[n];
+  const P = { grid: SG.gridPlan(nx, ny), random: SG.randomPlan(n, 2, rng), lhs: SG.lhs(n, 2, rng) };
+  S2.plans = {};
+  for (const k of ['grid', 'random', 'lhs']) {
+    const pts = P[k];
+    S2.plans[k] = { pts, y: pts.map(u => SG.truth2(u[0], u[1])), cD: SG.strataCounts(pts, n, 0), cH: SG.strataCounts(pts, n, 1) };
+  }
+}
+function drawPlans2D() {
+  if (S2.step !== 1 || !S2.plans) return;
+  const [nx, ny] = GRID_DIMS[S2.n];
+  const titles = { grid: 'Rejilla ' + nx + '×' + ny, random: 'Aleatorio', lhs: 'LHS' };
+  for (const el of $$('#plans2 .plan')) {
+    const k = el.dataset.plan, P = S2.plans[k], n = S2.n;
+    el.classList.toggle('sel', S2.sel === k && S2.pts.length > 0);
+    el.querySelector('.pt').textContent = titles[k];
+    el.querySelector('.badge').hidden = !(S2.sel === k && S2.pts.length > 0);
+    drawPlan(el.querySelector('canvas'), P, n);
+    const eD = P.cD.filter(c => c === 0).length, eH = P.cH.filter(c => c === 0).length;
+    const dD = new Set(P.pts.map(p => p[0].toFixed(6))).size;
+    el.querySelector('.pstat').innerHTML = '<b>' + dD + '</b> diámetros distintos<br>Franjas vacías: <b>' + eD + '</b> en D · <b>' + eH + '</b> en h';
+    el.querySelector('button').disabled = S2.busy;
+  }
+}
+function drawPlan(cv, P, n) {
+  if (!visible(cv)) return;
+  const { ctx, w, h } = prep(cv);
+  const padL = 40, padB = 40, padT = 6, padR = 6;
+  const side = Math.max(60, Math.min(w - padL - padR, h - padT - padB));
+  const x0 = padL + Math.max(0, (w - padL - padR - side) / 2), y0 = padT + Math.max(0, (h - padT - padB - side) / 2);
+  const X = u => x0 + u * side, Y = v => y0 + (1 - v) * side;
+  ctx.fillStyle = '#fff'; ctx.fillRect(x0, y0, side, side);
+  ctx.strokeStyle = '#E8ECF3'; ctx.lineWidth = 1;
+  for (let i = 1; i < n; i++) {
+    const a = Math.round(x0 + i * side / n) + 0.5, b = Math.round(y0 + i * side / n) + 0.5;
+    ctx.beginPath(); ctx.moveTo(a, y0); ctx.lineTo(a, y0 + side); ctx.moveTo(x0, b); ctx.lineTo(x0 + side, b); ctx.stroke();
+  }
+  ctx.strokeStyle = '#AEB9CC'; ctx.strokeRect(x0 + 0.5, y0 + 0.5, side - 1, side - 1);
+  const sH = 13, col = c => (c === 0 ? C.orange : c === 1 ? '#C9D3E5' : C.slate);
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = col(P.cD[i]); ctx.fillRect(x0 + i * side / n + 0.5, y0 + side + 6, side / n - 1, sH);
+    ctx.fillStyle = col(P.cH[i]); ctx.fillRect(x0 - 6 - sH, y0 + side - (i + 1) * side / n + 0.5, sH, side / n - 1);
+  }
+  ctx.strokeStyle = C.navy; ctx.lineWidth = 2;
+  for (const p of P.pts) {
+    ctx.beginPath(); ctx.moveTo(X(p[0]), y0 + side + 4); ctx.lineTo(X(p[0]), y0 + side + 8 + sH); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0 - 4, Y(p[1])); ctx.lineTo(x0 - 8 - sH, Y(p[1])); ctx.stroke();
+  }
+  for (const p of P.pts) { ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), 5, 0, 2 * Math.PI); ctx.fillStyle = C.navy; ctx.fill(); }
+  ctx.fillStyle = C.navy; ctx.font = 'bold 16px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillText('Diámetro D', x0 + side / 2, y0 + side + 8 + sH + 2);
+  ctx.save(); ctx.translate(x0 - 31, y0 + side / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'middle'; ctx.fillText('Canto h', 0, 0); ctx.restore();
+}
+
+// ---------- ajuste y mapas 2D ----------
+function refit2D(full) {
+  const n = S2.pts.length;
+  S2.model = null; S2.grid = null; S2.metrics = null;
+  if (n >= 2) {
+    const X = S2.pts.map(p => p.u), y = S2.pts.map(p => p.y);
+    S2.model = SG.gpFitAuto(X, y, 'se', { lo: 0.04, hi: 3, steps: 18 }).model;
+    const mean = new Float64Array(G * G), sd = new Float64Array(G * G), u = [0, 0];
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+      u[0] = i / (G - 1); u[1] = j / (G - 1);
+      const r = SG.gpPredict(S2.model, u); mean[j * G + i] = r[0]; sd[j * G + i] = r[1];
+    }
+    S2.grid = { mean, sd };
+    if (full) {
+      let looV = NaN;
+      try { looV = SG.loo(X, y, (Xi, yi) => SG.gpFit(Xi, yi, S2.model.ell, 'se'), (m, x) => SG.gpPredict(m, x)[0]); } catch (e) { /* nada */ }
+      S2.metrics = { rmse: SG.rmse(mean, T2), r2: SG.r2(mean, T2), loo: looV };
+    }
+  }
+  buildImages2D();
+}
+function computeEI2D() {
+  const g = S2.grid, fmin = Math.min(...S2.pts.map(p => p.y)), ei = new Float64Array(G * G);
+  for (let k = 0; k < G * G; k++) ei[k] = SG.expectedImprovement(g.mean[k], g.sd[k], fmin);
+  return ei;
+}
+function buildImages2D() {
+  if (!S2.img.truth) S2.img.truth = imgFrom(T2, LUT_COST, T2min, T2max, GAMMA_COST);
+  S2.img.pred = S2.img.sd = S2.img.err = S2.img.ei = null; S2.contPred = null;
+  if (!S2.grid) return;
+  const g = S2.grid;
+  S2.img.pred = imgFrom(g.mean, LUT_COST, T2min, T2max, GAMMA_COST);
+  S2.sdMax = Math.max(1e-9, ...g.sd);
+  S2.img.sd = imgFrom(g.sd, LUT_SD, 0, S2.sdMax);
+  const err = new Float64Array(G * G); for (let k = 0; k < G * G; k++) err[k] = Math.abs(g.mean[k] - T2[k]);
+  S2.img.err = imgFrom(err, LUT_ERR, 0, ERR_MAX);
+  if (S2.acq === 'ei') { const ei = computeEI2D(); S2.eiArr = ei; S2.eiMax = Math.max(1e-9, ...ei); S2.img.ei = imgFrom(ei, LUT_SD, 0, S2.eiMax); }
+  S2.contPred = LEVELS2.map(L => SG.contourSegments(g.mean, G, G, L));
+}
+function mapKinds2D() {
+  if (S2.step === 2) return ['pred', S2.acq === 'ei' && S2.img.ei ? 'ei' : 'sd'];
+  if (S2.step === 3) return ['pred', S2.view3];
+  if (S2.step === 4) return ['pred', null];
+  return [null, null];
+}
+const CAP2 = { pred: 'Predicción del surrogado: coste (k€)', sd: 'Incertidumbre σ: dónde duda', ei: 'Mejora esperada (EI): dónde buscar el mínimo',
+               truth: 'Realidad (función sintética ilustrativa)', err: 'Error |predicción − realidad|' };
+function drawMaps2D() {
+  const [a, b] = mapKinds2D();
+  if (!a) return;
+  $('#figA figcaption').textContent = S2.step === 4 && S2.speed ? 'Predicción y los 10.000 diseños evaluados' : CAP2[a];
+  drawMap($('#mapA'), a);
+  if (b) { $('#figB figcaption').textContent = CAP2[b]; drawMap($('#mapB'), b); }
+}
+const D2 = SG.DOM2;
+const uOf = (D, h) => [(D - D2.lo[0]) / (D2.hi[0] - D2.lo[0]), (h - D2.lo[1]) / (D2.hi[1] - D2.lo[1])];
+function drawMap(cv, kind) {
+  if (!visible(cv)) return;
+  const { ctx, w, h } = prep(cv);
+  const ML = 58, MR = 84, MT = 8, MB = 52;
+  const side = Math.max(100, Math.floor(Math.min(w - ML - MR, h - MT - MB)));
+  const x0 = Math.round(Math.max(ML, (w - ML - side - MR) / 2 + ML)), y0 = Math.round(MT + Math.max(0, (h - MT - MB - side) / 2));
+  cv._g = { x0, y0, side };
+  const X = u => x0 + u * side, Y = v => y0 + (1 - v) * side;
+  const placeholder = (t1, t2) => {
+    ctx.fillStyle = '#F1F4F8'; ctx.fillRect(x0, y0, side, side); hatch(ctx, x0, y0, side, side);
+    ctx.fillStyle = C.navy; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 19px ' + FONT; ctx.fillText(t1, x0 + side / 2, y0 + side / 2 - 13);
+    ctx.font = '16px ' + FONT; ctx.fillStyle = C.slate; ctx.fillText(t2, x0 + side / 2, y0 + side / 2 + 14);
+  };
+  let img = null, lut = null, vmin = 0, vmax = 1, unit = 'k€', cont = null, gamma = 1;
+  if (kind === 'truth') { img = S2.img.truth; lut = LUT_COST; vmin = T2min; vmax = T2max; cont = CONT_TRUTH; gamma = GAMMA_COST; }
+  else if (!S2.grid) placeholder('Sin surrogado', 'elige un plan en el paso 1');
+  else if (kind === 'pred') { img = S2.img.pred; lut = LUT_COST; vmin = T2min; vmax = T2max; cont = S2.contPred; gamma = GAMMA_COST; }
+  else if (kind === 'ei' && S2.img.ei) { img = S2.img.ei; lut = LUT_SD; vmin = 0; vmax = S2.eiMax; unit = 'EI, k€'; }
+  else if (kind === 'sd' || kind === 'ei') { img = S2.img.sd; lut = LUT_SD; vmin = 0; vmax = S2.sdMax; unit = 'σ, k€'; }
+  else if (kind === 'err') { img = S2.img.err; lut = LUT_ERR; vmin = 0; vmax = ERR_MAX; unit = '|error|, k€'; }
+  if (img) {
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, side, side); ctx.clip();
+    const hs = 0.5 * side / (G - 1), full = side * G / (G - 1);
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(img, x0 - hs, y0 - hs, full, full);
+    if (cont) {
+      const gx = gi => x0 + gi / (G - 1) * side, gy = gj => y0 + (1 - gj / (G - 1)) * side;
+      for (const pass of [['rgba(255,255,255,0.55)', 2.6], ['rgba(32,42,68,0.55)', 1.1]]) {
+        ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath();
+        for (const segs of cont) for (const s of segs) { ctx.moveTo(gx(s[0]), gy(s[1])); ctx.lineTo(gx(s[2]), gy(s[3])); }
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    // barra de color vertical (misma escala, lineal o no, que el mapa)
+    const bx = x0 + side + 14, bw = 16;
+    for (let k = 0; k < side; k++) { ctx.fillStyle = lutColor(lut, 1 - k / side); ctx.fillRect(bx, y0 + k, bw, 1.5); }
+    ctx.strokeStyle = '#B9C3D3'; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, y0 + 0.5, bw - 1, side - 1);
+    ctx.fillStyle = C.navy; ctx.font = '15px ' + FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const dec = vmax < 10 ? 1 : 0;
+    const yOf = v => y0 + (1 - Math.pow((v - vmin) / (vmax - vmin || 1), gamma)) * side;
+    const ticks = gamma === 1 ? [vmin, (vmin + vmax) / 2, vmax] : [vmin, ...niceTicks(vmin, vmax, 5).filter(v => v > vmin + 0.04 * (vmax - vmin) && v < vmax - 0.06 * (vmax - vmin)), vmax];
+    let lastY = Infinity;
+    for (const v of ticks) {
+      const y = Math.max(y0 + 7, Math.min(y0 + side - 7, yOf(v)));
+      if (lastY - y < 17 && v !== vmax) continue;
+      ctx.fillRect(bx + bw, y - 0.5, 4, 1);
+      ctx.fillText((kind === 'err' && v === vmax ? '≥ ' : '') + fmtNum(v, dec), bx + bw + 6, y);
+      lastY = y;
+    }
+    ctx.save(); ctx.font = '14px ' + FONT; ctx.fillStyle = C.slate; ctx.textAlign = 'center'; ctx.fillText(unit, bx + bw / 2 + 12, y0 + side + 34); ctx.restore();
+  }
+  // nube de 10.000 diseños evaluados y mejor diseño según el surrogado
+  if (kind === 'pred' && S2.step === 4 && S2.speed && S2.grid) {
+    ctx.fillStyle = 'rgba(255,198,0,0.8)';
+    const U = S2.speed.U, step = Math.max(1, Math.round(U.length / 2 / 4000));
+    for (let i = 0; i < U.length / 2; i += step) ctx.fillRect(X(U[2 * i]) - 1, Y(U[2 * i + 1]) - 1, 2, 2);
+    star(ctx, X(S2.speed.best[0]), Y(S2.speed.best[1]), 13, C.yellow, C.navy);
+  }
+  // simulaciones
+  S2.pts.forEach((p, i) => {
+    const x = X(p.u[0]), y = Y(p.u[1]);
+    if (i === S2.last) { ctx.beginPath(); ctx.arc(x, y, 10, 0, 2 * Math.PI); ctx.strokeStyle = C.yellow; ctx.lineWidth = 3.5; ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, 2 * Math.PI); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.navy; ctx.stroke();
+  });
+  // anotaciones de la realidad
+  if (kind === 'truth') {
+    ctx.font = 'bold 15px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const txt = (s, D, hh) => { const u = uOf(D, hh); ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(27,36,64,0.85)'; ctx.strokeText(s, X(u[0]), Y(u[1])); ctx.fillStyle = '#fff'; ctx.fillText(s, X(u[0]), Y(u[1])); };
+    txt('Canto insuficiente', 23.6, 1.62);
+    txt('Resonancia', 19.6, 3.38); txt('3P', 19.6, 3.22);
+    star(ctx, X(TRUE_MIN2[0]), Y(TRUE_MIN2[1]), 10, C.yellow, C.navy);
+  }
+  if (S2.anim) {
+    const x = X(S2.anim.u[0]), y = Y(S2.anim.u[1]), p = S2.anim.p || 0;
+    ctx.beginPath(); ctx.arc(x, y, 8 + 14 * p, 0, 2 * Math.PI); ctx.strokeStyle = C.yellow; ctx.lineWidth = 4; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, 2 * Math.PI); ctx.fillStyle = C.navy; ctx.fill();
+    if (kind === 'pred') label(ctx, 'Simulando FEM… ' + fmtNum(p * H_SIM, 1) + ' h', x, Math.max(y0 + 16, y - 28), { minX: x0 + 2, maxX: x0 + side - 2, size: 15 });
+  }
+  // ejes
+  ctx.strokeStyle = '#AEB9CC'; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, side - 1, side - 1);
+  ctx.fillStyle = C.slate; ctx.font = '15px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const D of (side < 260 ? [15, 19, 23, 27] : [15, 17, 19, 21, 23, 25, 27])) { const x = X(uOf(D, 0)[0]); ctx.fillRect(x - 0.5, y0 + side, 1, 5); ctx.fillText(D, x, y0 + side + 7); }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const hh of [1.5, 2, 2.5, 3, 3.5]) { const y = Y(uOf(D2.lo[0], hh)[1]); ctx.fillRect(x0 - 5, y - 0.5, 5, 1); ctx.fillText(fmtNum(hh, 1), x0 - 8, y); }
+  ctx.fillStyle = C.navy; ctx.font = 'bold 16px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillText('Diámetro D (m)', x0 + side / 2, y0 + side + 28);
+  ctx.save(); ctx.translate(x0 - 46, y0 + side / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'middle'; ctx.fillText('Canto h (m)', 0, 0); ctx.restore();
+}
+function updateStats2D(extra = 0) {
+  setCost('s2', S2.pts.length, extra);
+  const M = S2.metrics;
+  $('#loo2').textContent = M && isFinite(M.loo) ? fmtNum(M.loo, 1) + ' k€' : '—';
+  $('#real2').textContent = M ? fmtNum(M.rmse, 1) + ' k€' : '—';
+  $('#r22').textContent = M ? fmtNum(M.r2, 3) : '—';
+  for (const id of ['btnSig2', 'btnEI2', 'btnSpeed', 'btnReroll', 'btnVerify', 'n2']) $('#' + id).disabled = S2.busy;
+  $$('#plans2 .plan button').forEach(b => { b.disabled = S2.busy; });
+}
+function redraw2D() { updateStats2D(); drawPlans2D(); drawMaps2D(); }
+
+// ---------- cambiar de paso 2D ----------
+function hint2(k) {
+  const [nx] = GRID_DIMS[S2.n];
+  if (k === 1) return 'Con ' + S2.n + ' simulaciones, la <b>rejilla</b> solo prueba ' + nx + ' diámetros; el <b>LHS</b>, ' + S2.n + ' (uno por franja). Con 6 variables y 4 niveles, una rejilla serían 4<sup>6</sup> = 4.096 simulaciones. Elige un plan y pulsa <b>Usar este plan</b>.';
+  if (!S2.grid) return 'Primero elige un plan de experimentos en el paso 1.';
+  if (k === 2) return 'La duda σ es alta donde no hay simulaciones: bordes y huecos. Pulsa <b>Donde más dudo</b> o <b>Buscar el mínimo</b> y mira dónde coloca el kriging la siguiente.';
+  if (k === 3) return 'El <b>error LOO</b> es lo que medirías en la vida real; el <b>error real</b> solo lo conoces aquí.' + (S2.sel === 'grid' ? ' Con la rejilla, si ningún punto cae en la resonancia, ni el modelo ni el LOO la ven.' : '');
+  return 'Pulsa <b>Evaluar 10.000 diseños</b>: el surrogado los calcula aquí mismo, en tu navegador.';
+}
+function setStep2(k, quiet) {
+  k = Math.max(1, Math.min(4, k));
+  S2.step = k;
+  const pane = $('#pane2d');
+  setStepper(pane, k); showSteps(pane, k);
+  $('#pc2').textContent = 'Paso ' + k + ' de 4';
+  $('#pt2').textContent = STEPS2[k].t;
+  $('#pd2').textContent = STEPS2[k].d;
+  $('#prev2').disabled = k === 1;
+  $('#next2').hidden = k === 4;
+  for (const b of $$('#seg2 button')) b.setAttribute('aria-pressed', String(b.dataset.v === S2.view3));
+  $('#hover2').textContent = 'Pasa el ratón por un mapa · clic = simular ese diseño (4 h)';
+  redraw2D();
+  if (!quiet) say($('#msg2'), hint2(k));
+}
+
+// ---------- acciones 2D ----------
+function animate2D(u, dur) {
+  return new Promise(res => {
+    const t0 = performance.now(); S2.anim = { u, p: 0 };
+    const step = () => {
+      const p = Math.max(0, Math.min(1, (performance.now() - t0) / dur)); S2.anim.p = p;
+      safely(() => { updateStats2D(p); drawMaps2D(); });
+      if (p < 1) nextFrame(step); else { S2.anim = null; res(); }
+    };
+    nextFrame(step);
+  });
+}
+async function simulate2D(u, dur = 700) {
+  S2.busy = true; updateStats2D();
+  try {
+    await animate2D(u, dur);
+    S2.pts.push({ u, y: SG.truth2(u[0], u[1]) }); S2.last = S2.pts.length - 1; S2.speed = null;
+    refit2D(true);
+  } finally { S2.busy = false; redraw2D(); }
+  return S2.pts[S2.last];
+}
+async function usePlan2D(kind) {
+  if (S2.busy) return;
+  const P = S2.plans[kind];
+  S2.sel = kind; S2.pts = []; S2.acq = null; S2.speed = null; S2.last = -1; resetSpeedUI();
+  refit2D(false);
+  setStep2(2, true);
+  S2.busy = true;
+  try {
+    for (let i = 0; i < P.pts.length; i++) {
+      S2.pts.push({ u: P.pts[i].slice(), y: P.y[i] }); S2.last = i;
+      refit2D(false); updateStats2D(); drawMaps2D();
+      await new Promise(r => setTimeout(r, 70));
+    }
+    S2.last = -1; refit2D(true);
+  } finally { S2.busy = false; redraw2D(); }
+  const names = { grid: 'la rejilla', random: 'el plan aleatorio', lhs: 'el LHS' };
+  say($('#msg2'), 'Surrogado construido con ' + names[kind] + ': <b>' + P.pts.length + ' simulaciones = ' + fmtNum(P.pts.length * H_SIM) + ' h</b> de cálculo. La duda σ es alta donde no hay puntos. Vuelve al paso 1 para probar otro plan y compara el error LOO.');
+}
+function pickMax2D(arr) {
+  let b = -1;
+  for (let k = 0; k < G * G; k++) {
+    if (b >= 0 && arr[k] <= arr[b]) continue;
+    const u = [(k % G) / (G - 1), Math.floor(k / G) / (G - 1)];
+    if (S2.pts.some(p => Math.hypot(p.u[0] - u[0], p.u[1] - u[1]) < 0.012)) continue;
+    b = k;
+  }
+  return b < 0 ? null : { u: [(b % G) / (G - 1), Math.floor(b / G) / (G - 1)], v: arr[b] };
+}
+async function next2D(kind) {
+  if (S2.busy) return;
+  if (!S2.grid) { say($('#msg2'), 'Primero elige un plan de experimentos en el paso 1: el aprendizaje activo necesita un kriging de partida.'); return; }
+  S2.acq = kind === 'ei' ? 'ei' : 'sigma'; buildImages2D(); drawMaps2D();
+  const pk = pickMax2D(kind === 'ei' ? S2.eiArr : S2.grid.sd);
+  if (!pk || pk.v < 0.05) {
+    say($('#msg2'), kind === 'ei' ? '<b>EI ≈ 0</b>: el kriging ya no espera mejorar el mejor diseño simulado. La búsqueda ha convergido.' : 'La incertidumbre ya es muy pequeña en todo el mapa.');
+    return;
+  }
+  const p = await simulate2D(pk.u, 750);
+  const [D, hh] = SG.to2(p.u);
+  const b = S2.pts.reduce((a, q) => (q.y < a.y ? q : a)), [bD, bh] = SG.to2(b.u);
+  if (kind === 'ei') say($('#msg2'), 'Simulo donde la EI es máxima: D = ' + fmtNum(D, 1) + ' m, h = ' + fmtNum(hh, 2) + ' m → <b>' + fmtNum(p.y) + ' k€</b>. Mejor diseño hasta ahora: <b>' + fmtNum(b.y) + ' k€</b> (D = ' + fmtNum(bD, 1) + ' m, h = ' + fmtNum(bh, 2) + ' m). El mapa de la derecha ya marca dónde iría la siguiente.');
+  else say($('#msg2'), 'Nueva simulación donde el kriging más dudaba (σ = ' + fmtNum(pk.v) + ' k€): D = ' + fmtNum(D, 1) + ' m, h = ' + fmtNum(hh, 2) + ' m. Suelen ser los bordes y las esquinas, donde no hay vecinos.');
+}
+function resetSpeedUI() {
+  $('#spMs').textContent = '?'; $('#spFem').textContent = '?'; $('#spFemSub').textContent = '10.000 × 4 h';
+  $('#spRatio').textContent = ''; $('#spBest').innerHTML = ''; $('#btnVerify').hidden = true;
+}
+function speedTest2D() {
+  if (S2.busy) return;
+  if (!S2.model) { say($('#msg2'), 'Primero construye el surrogado: elige un plan en el paso 1.'); return; }
+  const N = 10000, U = new Float64Array(2 * N);
+  for (let i = 0; i < 2 * N; i++) U[i] = rng();
+  const u = [0, 0];
+  let best = Infinity, bi = 0, bsd = 0;
+  const t0 = performance.now();
+  for (let i = 0; i < N; i++) {
+    u[0] = U[2 * i]; u[1] = U[2 * i + 1];
+    const r = SG.gpPredict(S2.model, u);
+    if (r[0] < best) { best = r[0]; bi = i; bsd = r[1]; }
+  }
+  const ms = Math.max(performance.now() - t0, 0.1);
+  S2.speed = { U, ms, best: [U[2 * bi], U[2 * bi + 1]], mu: best, sd: bsd };
+  const femH = N * H_SIM, years = femH / 8760, ratio = femH * 3600 * 1000 / ms;
+  const spMs = $('#spMs'), spFem = $('#spFem');
+  spMs.textContent = (ms < 10 ? fmtNum(ms, 1) : fmtNum(ms)) + ' ms';
+  spFem.textContent = fmtNum(years, 1) + ' años';
+  $('#spFemSub').textContent = '10.000 × 4 h = ' + fmtNum(femH) + ' h';
+  for (const el of [spMs, spFem]) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  const exp = Math.floor(Math.log10(ratio)), mant = ratio / Math.pow(10, exp);
+  $('#spRatio').innerHTML = 'El surrogado es ≈ ' + fmtNum(mant, 1) + '·10<sup>' + exp + '</sup> veces más rápido';
+  const [D, hh] = SG.to2(S2.speed.best);
+  $('#spBest').innerHTML = 'Mejor de los 10.000 según el surrogado (estrella): <b>D = ' + fmtNum(D, 1) + ' m, h = ' + fmtNum(hh, 2) + ' m</b> → ' + fmtNum(best) + ' ± ' + fmtNum(2 * bsd) + ' k€ (predicho).';
+  $('#btnVerify').hidden = false;
+  drawMaps2D();
+  say($('#msg2'), '<b>10.000 diseños en ' + (ms < 10 ? fmtNum(ms, 1) : fmtNum(ms)) + ' ms.</b> Con FEM serían ' + fmtNum(femH) + ' h ≈ ' + fmtNum(years, 1) + ' años de cálculo. Ahora <b>comprueba el mejor</b> con una simulación real.');
+}
+
+// ---------- eventos 2D ----------
+function hookup2D() {
+  $$('#pane2d .st').forEach(b => b.addEventListener('click', () => setStep2(+b.dataset.step)));
+  $('#prev2').addEventListener('click', () => setStep2(S2.step - 1));
+  $('#next2').addEventListener('click', () => setStep2(S2.step + 1));
+  $('#n2').addEventListener('change', e => { S2.n = +e.target.value; genPlans2D(); drawPlans2D(); say($('#msg2'), hint2(1)); });
+  $('#btnReroll').addEventListener('click', () => { if (S2.busy) return; genPlans2D(); drawPlans2D(); say($('#msg2'), 'Nuevo sorteo. La rejilla no cambia; el aleatorio y el LHS sí. Fíjate en los <b>bordes</b>: el LHS nunca deja una franja vacía.'); });
+  $$('#plans2 .plan').forEach(el => el.querySelector('button').addEventListener('click', () => usePlan2D(el.dataset.plan)));
+  $('#btnSig2').addEventListener('click', () => next2D('sigma'));
+  $('#btnEI2').addEventListener('click', () => next2D('ei'));
+  $('#btnSpeed').addEventListener('click', speedTest2D);
+  $('#btnVerify').addEventListener('click', async () => {
+    if (S2.busy || !S2.speed) return;
+    const pred = S2.speed.mu, ub = S2.speed.best.slice();
+    const p = await simulate2D(ub, 800);
+    $('#btnVerify').hidden = true;
+    $('#spBest').innerHTML = 'Comprobado con FEM: predicho ' + fmtNum(pred) + ' k€ · <b>real ' + fmtNum(p.y) + ' k€</b> (error ' + fmtNum(Math.abs(pred - p.y), 1) + ' k€).';
+    say($('#msg2'), 'Así se usa un surrogado: explora miles de diseños en milisegundos y luego <b>compruebas el candidato con una simulación real</b>. El nuevo punto, además, mejora el surrogado.');
+  });
+  $$('#seg2 button').forEach(b => b.addEventListener('click', () => {
+    S2.view3 = b.dataset.v;
+    for (const x of $$('#seg2 button')) x.setAttribute('aria-pressed', String(x === b));
+    drawMaps2D();
+    say($('#msg2'), S2.view3 === 'err' ? 'El error es mayor donde no hay simulaciones y en los detalles que el plan no vio: la resonancia y la zona de canto insuficiente.'
+      : 'La «realidad»: a lo largo del valle reaparece la curva de una variable, con dos mínimos separados por la <b>resonancia 3P</b>. Abajo a la derecha, <b>canto insuficiente</b>.');
+  }));
+  for (const cv of [$('#mapA'), $('#mapB')]) {
+    const toU = e => { const r = cv.getBoundingClientRect(), g = cv._g; if (!g) return [-1, -1]; return [(e.clientX - r.left - g.x0) / g.side, 1 - (e.clientY - r.top - g.y0) / g.side]; };
+    cv.addEventListener('mousemove', e => {
+      const u = toU(e);
+      if (u[0] < 0 || u[0] > 1 || u[1] < 0 || u[1] > 1) { $('#hover2').textContent = 'Pasa el ratón por un mapa · clic = simular ese diseño (4 h)'; return; }
+      const [D, hh] = SG.to2(u);
+      let s = 'D = ' + fmtNum(D, 1) + ' m · h = ' + fmtNum(hh, 2) + ' m';
+      if (S2.model) { const r = SG.gpPredict(S2.model, u); s += ' → surrogado ' + fmtNum(r[0]) + ' ± ' + fmtNum(2 * r[1]) + ' k€'; }
+      if (S2.step === 3) s += ' · real ' + fmtNum(SG.truth2(u[0], u[1])) + ' k€';
+      $('#hover2').textContent = s;
+    });
+    cv.addEventListener('click', async e => {
+      if (S2.busy) return;
+      const u = toU(e);
+      if (u[0] < 0 || u[0] > 1 || u[1] < 0 || u[1] > 1) return;
+      if (S2.pts.some(p => Math.hypot(p.u[0] - u[0], p.u[1] - u[1]) < 0.01)) { say($('#msg2'), 'Ya hay una simulación ahí: el FEM es determinista, repetirla no aporta nada.'); return; }
+      const p = await simulate2D(u, 650);
+      const [D, hh] = SG.to2(p.u);
+      say($('#msg2'), 'Simulación en D = ' + fmtNum(D, 1) + ' m, h = ' + fmtNum(hh, 2) + ' m → <b>' + fmtNum(p.y) + ' k€</b>. Mira cómo baja la duda alrededor del nuevo punto.');
+    });
+  }
+}
+function init2D() {
+  if (S2.init) return;
+  S2.init = true;
+  genPlans2D();
+  const P = S2.plans.lhs;
+  S2.pts = P.pts.map((u, i) => ({ u: u.slice(), y: P.y[i] }));
+  refit2D(true);
+}
+
+// =====================================================================
+// PESTAÑAS, PARÁMETROS DE URL Y ARRANQUE
+// =====================================================================
+let active = '1d';
+function selectTab(t) {
+  active = t;
+  $$('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+  $('#pane1d').hidden = t !== '1d';
+  $('#pane2d').hidden = t !== '2d';
+  if (t === '2d') { const first = !S2.init; init2D(); setStep2(S2.step, !first); }
+  else setStep1(S1.step, true);
+}
+function boot() {
+  const q = new URLSearchParams(location.search);
+  const modo = (q.get('modo') || '').toLowerCase(), embed = q.get('embed') === '1';
+  const paso = Math.max(1, Math.min(4, parseInt(q.get('paso'), 10) || 1));
+  if (embed) document.body.classList.add('embed');
+  if (embed && (modo === '1d' || modo === '2d')) document.body.classList.add('notabs');
+  hookup1D(); hookup2D();
+  $$('.tab').forEach(b => b.addEventListener('click', () => selectTab(b.dataset.tab)));
+  refit1D();
+  setModel1(S1.model);
+  if (modo === '2d') { S2.step = paso; selectTab('2d'); }
+  else { S1.step = paso; selectTab('1d'); say($('#msg1'), hint1(S1.step)); }
+  let raf = 0;
+  const redrawActive = () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => { if (active === '2d') { drawPlans2D(); drawMaps2D(); } else { draw1D(); drawLL1D(); } });
+  };
+  window.addEventListener('resize', redrawActive);
+  if ('ResizeObserver' in window) { const ro = new ResizeObserver(redrawActive); $$('.stage').forEach(s => ro.observe(s)); }
+}
+boot();
+})();
+</script>
+</body>
+</html>
