@@ -54,6 +54,7 @@
   .spec { font-family: var(--mono); font-size: 13px; color: var(--muted); margin-top: 8px !important; font-variant-numeric: tabular-nums; }
   .ico-wind { color: var(--wind); }
   .ico-ai { color: var(--ai); }
+  .ico-tok { color: var(--fg); }
 
   .btn { display: inline-block; background: var(--accent); color: var(--on-accent); font-weight: bold; text-decoration: none; padding: 11px 18px; border-radius: 8px; white-space: nowrap; }
   .btn:hover { filter: brightness(1.05); }
@@ -74,11 +75,11 @@
   <header>
     <div class="eyebrow">Analítica de datos · demos de clase</div>
     <h1>Demos de optimización e IA</h1>
-    <p class="lead">Dos demos interactivas de la clase de diseño generativo y optimización. Funcionan en el navegador, sin instalar nada. Se usan mejor en un portátil.</p>
+    <p class="lead">Demos interactivas de las clases de diseño generativo y optimización y de IA agéntica. Funcionan en el navegador, sin instalar nada. Se usan mejor en un portátil.</p>
   </header>
 
   <section aria-labelledby="c1">
-    <h2 id="c1">Diseño generativo y optimización</h2>
+    <h2 id="c1">Clase 1 · Diseño generativo y optimización</h2>
 
     <div class="demo">
       <svg class="ico-wind" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
@@ -106,6 +107,23 @@
         <p class="spec">cimentación de aerogenerador · 1 simulación FEM ≈ 4 h · función sintética</p>
       </div>
       <a class="btn" href="surrogado.html">Abrir el surrogado</a>
+    </div>
+  </section>
+
+  <section aria-labelledby="c2">
+    <h2 id="c2">Clase 2 · IA agéntica para ingeniería</h2>
+
+    <div class="demo">
+      <svg class="ico-tok" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="4" y="12" width="20" height="13" rx="4"/><rect x="28" y="12" width="12" height="13" rx="4"/><rect x="44" y="12" width="8" height="13" rx="4" fill="#ffc600" stroke="#ffc600"/>
+        <rect x="4" y="31" width="10" height="13" rx="4"/><rect x="18" y="31" width="22" height="13" rx="4"/><rect x="44" y="31" width="8" height="13" rx="4" stroke-dasharray="3 3"/>
+      </svg>
+      <div>
+        <h3>Cómo lee y escribe un LLM</h3>
+        <p>Escribe o pega un texto y mira cómo lo trocea un tokenizador real: cuántos tokens gasta en español frente a inglés, cómo parte los números y cuánto costaría por API. En la segunda pestaña, un modelo de juguete predice la palabra siguiente y la temperatura cambia lo que escribe.</p>
+        <p class="spec">tokenizador o200k · el texto no sale de tu navegador</p>
+      </div>
+      <a class="btn" href="tokens.html">Abrir los tokens</a>
     </div>
   </section>
 

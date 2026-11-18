@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cómo lee y escribe un LLM</title>
+<style>
+:root{
+  --navy:#29334a; --navy-2:#384967; --deep:#202a44; --slate:#4d5f80; --soft:#6e80a9;
+  --yellow:#ffc600; --cyan:#00B4D8; --purple:#6C63FF; --orange:#F4A261;
+  --bg:#F7FAFC; --card:#FFFFFF; --line:#dbe2ec; --line-2:#c6cfdd;
+  --t-cyan:#d9f3f9; --t-purple:#e6e4ff; --t-orange:#fde9d6; --t-yellow:#fff1bd; --t-slate:#e3e8f1;
+}
+*{box-sizing:border-box}
+html{font-size:18px}
+@media (min-width:1700px){html{font-size:20px}}
+body{margin:0;background:var(--bg);color:var(--navy);font-family:Arial,'Helvetica Neue',Helvetica,sans-serif;line-height:1.45;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1680px;margin:0 auto;padding:0 24px}
+h2,h3{margin:0 0 10px;line-height:1.2}
+h3{font-size:1.15rem}
+p{margin:0 0 10px}
+small,.small{font-size:.9rem;color:var(--slate)}
+
+/* Cabecera y pestañas */
+header.top{background:#fff;border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:baseline;gap:6px 20px;flex-wrap:wrap;padding-top:16px;padding-bottom:14px}
+header.top h1{margin:0;font-size:1.8rem;line-height:1.15}
+header.top h1::before{content:"";display:inline-block;width:10px;height:1.05em;background:var(--yellow);border-radius:3px;margin-right:12px;vertical-align:-.12em}
+header.top .sub{color:var(--slate)}
+nav.tabs{display:flex;gap:10px;flex-wrap:wrap;padding-top:16px}
+.tab{font:inherit;font-weight:700;font-size:1.05rem;padding:10px 20px;border-radius:999px;border:2px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer;min-height:48px}
+.tab:hover{background:var(--t-slate)}
+.tab[aria-selected="true"]{background:var(--navy);color:#fff}
+body.embed header.top{display:none}
+body.embed-solo nav.tabs{display:none}
+
+/* Bloques */
+.panel{padding-bottom:28px}
+.didactic{font-size:1.3rem;font-weight:700;color:var(--navy-2);margin:16px 0;background:#fff;border:1px solid var(--line);border-left:8px solid var(--yellow);border-radius:10px;padding:12px 18px}
+.grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:start}
+.grid-gen{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.col{display:flex;flex-direction:column;gap:18px;min-width:0}
+@media (max-width:1100px){.grid,.grid-gen{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;min-width:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.label{font-weight:700;color:var(--navy-2)}
+.note{font-size:.95rem;color:var(--slate);background:var(--bg);border-radius:8px;padding:8px 12px;margin-top:12px}
+
+/* Botones */
+.btn{font:inherit;font-weight:700;border-radius:10px;padding:9px 18px;border:2px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer;min-height:48px}
+.btn:hover{background:var(--t-slate)}
+.btn-primary{background:var(--yellow);border-color:var(--yellow);color:var(--navy)}
+.btn-primary:hover{background:#ffd43f}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.chip{font:inherit;font-size:.95rem;border-radius:999px;padding:6px 14px;border:1.5px solid var(--line-2);background:#fff;color:var(--navy);cursor:pointer;min-height:40px}
+.chip:hover{border-color:var(--navy)}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+
+/* ---------- Pestaña 1: tokenizador ---------- */
+textarea{width:100%;min-height:150px;resize:vertical;font:inherit;font-size:1.05rem;color:var(--navy);border:2px solid var(--line-2);border-radius:10px;padding:10px 12px;background:#fff}
+.opts{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0 6px;color:var(--navy-2)}
+.opts label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.opts input{width:20px;height:20px;accent-color:var(--navy)}
+.pills{font-size:1.3rem;line-height:2.15;padding:10px 4px;min-height:80px;max-height:420px;overflow:auto;word-break:break-word}
+.pill{display:inline-flex;flex-direction:column;align-items:center;vertical-align:top;margin:2px 2px;padding:0 5px;border-radius:7px;border:1px solid transparent;line-height:1.55;cursor:default}
+.pill .t{white-space:pre}
+.pill .id{display:none;font-size:.8rem;line-height:1.1;color:var(--slate);padding-bottom:3px}
+.pills.show-ids .pill .id{display:block}
+.pill.c0{background:var(--t-cyan);border-color:#a9e2ef}
+.pill.c1{background:var(--t-purple);border-color:#c8c4ff}
+.pill.c2{background:var(--t-orange);border-color:#f6c9a0}
+.pill.c3{background:var(--t-yellow);border-color:#ffdf6e}
+.pill.c4{background:var(--t-slate);border-color:#c3cde0}
+.pill.frag{border-style:dashed;border-color:var(--navy-2)}
+.pill:hover{outline:2px solid var(--navy);outline-offset:1px}
+.ws{color:var(--soft)}
+.hex{font-size:.7em;color:var(--navy-2);font-weight:700}
+.empty-msg{color:var(--slate);font-size:1rem}
+.err{background:#fff4f4;border:2px solid #c8343f;color:#8a1f28;border-radius:10px;padding:12px 16px;font-size:1rem}
+
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stat{background:var(--bg);border-radius:10px;padding:10px 14px}
+.stat .k{font-size:.95rem;color:var(--slate)}
+.stat .v{font-size:2.2rem;font-weight:700;line-height:1.1;color:var(--navy)}
+.stat.hero{background:var(--navy);color:#fff}
+.stat.hero .k{color:#dfe5f0}
+.stat.hero .v{color:var(--yellow)}
+
+.cmp-row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;gap:10px;align-items:center;margin:8px 0}
+.cmp-track{height:26px;background:var(--bg);border-radius:4px;position:relative}
+.cmp-fill{position:absolute;left:0;top:0;bottom:0;background:var(--navy-2);border-radius:0 4px 4px 0;transition:width .5s}
+.cmp-fill.es{background:var(--purple)}
+.cmp-val{text-align:right;font-weight:700}
+.headline{font-size:1.1rem;margin-top:6px}
+.headline b.big{font-size:2rem;color:var(--navy)}
+.mark{background:var(--t-yellow);border-radius:4px;padding:0 4px}
+.nums{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.nums .r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nums .src{min-width:8.5em;font-weight:700}
+.nums .pill{font-size:1.05rem}
+.nums .cnt{color:var(--slate);font-size:.95rem}
+
+.cost-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.cost-grid label{display:flex;flex-direction:column;font-size:.95rem;color:var(--navy-2);font-weight:700;gap:4px}
+.cost-grid input{font:inherit;font-size:1.05rem;color:var(--navy);border:2px solid var(--line-2);border-radius:8px;padding:6px 10px;width:100%;background:#fff}
+.cost-out{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;margin-top:14px}
+.cost-out .v{font-size:2rem;font-weight:700;line-height:1.1}
+.cost-out .k{font-size:.95rem;color:var(--slate)}
+
+/* Tooltip */
+.tip{position:fixed;z-index:50;pointer-events:none;background:var(--deep);color:#fff;border-radius:8px;padding:8px 12px;font-size:1rem;line-height:1.35;max-width:340px;box-shadow:0 6px 20px rgba(32,42,68,.25)}
+.tip b{color:var(--yellow)}
+
+/* ---------- Pestaña 2: siguiente palabra ---------- */
+.starts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.own{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.own input{flex:1 1 220px;font:inherit;color:var(--navy);border:2px solid var(--line-2);border-radius:10px;padding:8px 12px;min-height:48px}
+.gen{font-size:1.65rem;line-height:1.6;min-height:170px;max-height:340px;overflow:auto;background:var(--bg);border-radius:12px;padding:14px 18px;border:1px solid var(--line)}
+.gen .w{border-radius:5px;padding:0 1px}
+.gen .w.g{color:#5148e0}
+.gen .w.unk{text-decoration:underline wavy #c8343f;text-underline-offset:5px}
+.gen .w.win{background:var(--t-yellow);box-shadow:0 3px 0 var(--yellow)}
+.gen .w.new{animation:pop .7s ease-out}
+@keyframes pop{0%{background:var(--yellow);transform:translateY(-6px);opacity:0}40%{opacity:1;transform:none}100%{}}
+.cursor{display:inline-block;width:3px;height:1.1em;background:var(--navy);vertical-align:-.15em;margin-left:4px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.looks{margin-top:12px;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+.looks .ctxw{display:inline-block;background:var(--t-yellow);border:2px solid var(--yellow);border-radius:8px;padding:2px 10px;font-weight:700;font-size:1.15rem}
+.level{margin-top:8px;color:var(--navy-2);font-size:1rem;min-height:2.9em}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.temp{margin-top:16px;background:var(--bg);border-radius:12px;padding:12px 16px}
+.temp-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.temp-head .v{font-size:2.2rem;font-weight:700;line-height:1}
+.temp input[type=range]{width:100%;height:32px;accent-color:var(--purple);margin:6px 0 0}
+.temp .ends{display:flex;justify-content:space-between;font-size:.9rem;color:var(--slate)}
+.temp-msg{margin-top:6px;font-size:1rem;min-height:2.9em}
+.mem{margin-top:12px;display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap}
+.mem label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.mem input{width:20px;height:20px;accent-color:var(--navy)}
+
+.bars-legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.95rem;color:var(--navy-2);margin-bottom:8px}
+.sw{display:inline-block;width:22px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.sw.fill{background:var(--purple)}
+.sw.base{border:2px dashed var(--navy-2);background:transparent}
+.bar-row{display:grid;grid-template-columns:minmax(5.5em,8.5em) minmax(0,1fr) 4.6em;gap:10px;align-items:center;padding:3px 4px;border-radius:8px;transition:background .15s}
+.bar-row .word{font-weight:700;font-size:1.15rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.bar-row .track{position:relative;height:28px}
+.bar-row .fill{position:absolute;left:0;top:2px;bottom:2px;background:var(--purple);border-radius:0 4px 4px 0;transition:width .35s ease}
+.bar-row .base{position:absolute;left:0;top:0;bottom:0;border:2px dashed var(--navy-2);border-left:none;border-radius:0 4px 4px 0;transition:width .35s ease;pointer-events:none}
+.bar-row .val{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.bar-row.hl{background:var(--t-yellow)}
+.bar-row.hl .fill{background:var(--yellow)}
+.bar-row.dim{opacity:.35}
+.axis{display:grid;grid-template-columns:minmax(5.5em,8.5em) minmax(0,1fr) 4.6em;gap:10px;font-size:.9rem;color:var(--slate);margin-top:4px}
+.axis .ticks{display:flex;justify-content:space-between;border-top:1px solid var(--line-2);padding-top:2px}
+.rest{margin-top:8px;font-size:1rem;color:var(--navy-2)}
+.outside{margin-top:6px;font-size:1rem;color:var(--navy-2);min-height:1.5em}
+
+.llm-msg{margin-top:18px;background:var(--deep);color:#fff;border-radius:14px;padding:20px 24px;font-size:1.4rem;font-weight:700;line-height:1.4;border-left:10px solid var(--yellow)}
+.llm-msg em{font-style:normal;color:var(--yellow)}
+.size{margin-top:18px}
+.size-row{display:grid;grid-template-columns:minmax(9em,14em) minmax(0,1fr) minmax(8em,12em);gap:12px;align-items:center;margin:8px 0}
+.size-row .nm{font-weight:700}
+.size-row .tr{position:relative;height:30px;background:var(--bg);border-radius:4px}
+.size-row .fl{position:absolute;left:0;top:0;bottom:0;background:var(--navy-2);border-radius:0 4px 4px 0}
+.size-row.toy .fl{background:var(--purple)}
+.size-row .vv{font-weight:700;font-size:1.05rem}
+.size-axis{display:grid;grid-template-columns:minmax(9em,14em) minmax(0,1fr) minmax(8em,12em);gap:12px;font-size:.9rem;color:var(--slate)}
+.size-axis .ticks{position:relative;height:1.4em;border-top:1px solid var(--line-2)}
+.size-axis .ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap;padding-top:2px}
+.size-axis .ticks span:first-child{transform:none}
+.size-axis .ticks span:last-child{transform:translateX(-100%)}
+@media (max-width:700px){.size-row,.size-axis{grid-template-columns:6.5em minmax(0,1fr) 6.5em;gap:8px}}
+.size-facts{display:flex;gap:12px 28px;flex-wrap:wrap;margin-top:12px}
+.size-facts .v{font-size:2rem;font-weight:700;line-height:1.1}
+.size-facts .k{font-size:.95rem;color:var(--slate)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Cómo lee y escribe un LLM</h1>
+    <span class="sub">Tokens y predicción de la siguiente palabra · demo de clase</span>
+  </div>
+</header>
+
+<nav class="tabs wrap" role="tablist" aria-label="Partes de la demo">
+  <button class="tab" role="tab" id="tab-tokens" aria-controls="panel-tokens" data-modo="tokens">1 · Tokenizador</button>
+  <button class="tab" role="tab" id="tab-siguiente" aria-controls="panel-siguiente" data-modo="siguiente">2 · Predicción de la siguiente palabra</button>
+</nav>
+
+<main class="wrap">
+
+<!-- ================= PESTAÑA 1: TOKENIZADOR ================= -->
+<section class="panel" id="panel-tokens" role="tabpanel" aria-labelledby="tab-tokens">
+  <p class="didactic">Un LLM no lee letras ni palabras: lee <span class="mark">tokens</span>, trozos de texto con un número (ID) en su vocabulario. Todo se mide en tokens: lo que cabe, lo que tarda y lo que cuesta.</p>
+  <div class="grid">
+    <div class="col">
+      <div class="card">
+        <div class="row" style="margin-bottom:10px">
+          <span class="label">Ejemplos:</span>
+          <button class="chip" data-ex="es">Técnico (español)</button>
+          <button class="chip" data-ex="en">El mismo en inglés</button>
+          <button class="chip" data-ex="py">Código Python</button>
+          <button class="chip" data-ex="num">Números y fórmulas</button>
+          <button class="chip" data-ex="clear">Borrar</button>
+        </div>
+        <label for="txt" class="label" style="display:block;margin-bottom:6px">Escribe o pega un texto:</label>
+        <textarea id="txt" spellcheck="false"></textarea>
+        <div class="opts">
+          <label><input type="checkbox" id="showSpaces" checked> Marcar espacios (·) y saltos (↵)</label>
+          <label><input type="checkbox" id="showIds"> Mostrar el ID de cada token</label>
+        </div>
+        <div id="tokErr"></div>
+        <div id="pills" class="pills" aria-live="polite"></div>
+        <p class="note">Tokenizador de ejemplo (o200k, el de modelos de OpenAI); cada familia de modelos tiene el suyo. Pasa el ratón por un token para ver su ID. Los bordes discontinuos son trozos de un carácter (bytes).</p>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <h3>Recuento</h3>
+        <div class="stats">
+          <div class="stat hero"><div class="k">Tokens</div><div class="v" id="sTok">0</div></div>
+          <div class="stat"><div class="k">Tokens por palabra</div><div class="v" id="sRatio">–</div></div>
+          <div class="stat"><div class="k">Caracteres</div><div class="v" id="sChar">0</div></div>
+          <div class="stat"><div class="k">Palabras</div><div class="v" id="sWord">0</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Mismo contenido, distinto idioma</h3>
+        <div id="cmp"></div>
+        <p class="headline" id="cmpMsg"></p>
+        <h3 style="margin-top:14px">Los números se trocean raro</h3>
+        <div class="nums" id="nums"></div>
+      </div>
+
+      <div class="card">
+        <h3>¿Cuánto cuesta? (API de pago por token)</h3>
+        <div class="cost-grid">
+          <label>Precio entrada ($ / millón de tokens)<input type="number" id="pIn" min="0" step="0.05" value="2.50"></label>
+          <label>Precio salida ($ / millón de tokens)<input type="number" id="pOut" min="0" step="0.05" value="10.00"></label>
+          <label>Tokens de respuesta por consulta<input type="number" id="tOut" min="0" step="50" value="500"></label>
+          <label>Número de consultas<input type="number" id="nReq" min="1" step="100" value="10000"></label>
+        </div>
+        <div class="cost-out">
+          <div><div class="k">Por consulta</div><div class="v" id="cOne">–</div></div>
+          <div><div class="k" id="cTotK">Total</div><div class="v" id="cTot">–</div></div>
+        </div>
+        <p class="small" id="cDet" style="margin-top:6px"></p>
+        <p class="small" id="pliego"></p>
+        <p class="small">Precios de ejemplo: consulta la tarifa vigente de cada proveedor y modelo. La salida suele costar varias veces más que la entrada.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PESTAÑA 2: SIGUIENTE PALABRA ================= -->
+<section class="panel" id="panel-siguiente" role="tabpanel" aria-labelledby="tab-siguiente" hidden>
+  <p class="didactic">Un modelo de lenguaje solo sabe hacer una cosa: dado un texto, dar la <span class="mark">probabilidad</span> de cada posible palabra siguiente. Escribir es repetir eso una y otra vez.</p>
+  <div class="grid grid-gen">
+    <div class="col">
+      <div class="card">
+        <div class="label" style="margin-bottom:6px">Empieza con:</div>
+        <div class="starts" id="starts"></div>
+        <div class="own">
+          <input id="ownStart" type="text" placeholder="…o escribe tu propio comienzo" aria-label="Comienzo propio">
+          <button class="btn" id="useOwn">Usar</button>
+        </div>
+        <div class="gen" id="gen" aria-live="polite"></div>
+        <div class="looks"><span class="label">El modelo solo mira:</span><span id="looks"></span></div>
+        <div class="level" id="level"></div>
+        <div class="ctrl">
+          <button class="btn btn-primary" id="bNext">Siguiente palabra</button>
+          <button class="btn" id="bGen20">Generar 20</button>
+          <button class="btn" id="bReset">Reiniciar</button>
+        </div>
+        <div class="temp">
+          <div class="temp-head"><label class="label" for="temp">Temperatura</label><span class="v" id="tVal">1,00</span><span class="small">p′ ∝ p<sup>1/T</sup></span></div>
+          <input type="range" id="temp" min="0" max="2" step="0.05" value="1">
+          <div class="ends"><span>0 · determinista</span><span>1 · tal cual aprendió</span><span>2 · caótico</span></div>
+          <div class="temp-msg" id="tMsg"></div>
+        </div>
+        <div class="mem">
+          <span class="label">Memoria del modelo:</span>
+          <label><input type="radio" name="order" value="3" checked> 2 palabras (trigramas)</label>
+          <label><input type="radio" name="order" value="2"> 1 palabra (bigramas)</label>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3>Las 10 palabras siguientes más probables</h3>
+        <div class="bars-legend">
+          <span><span class="sw fill"></span>con la temperatura actual</span>
+          <span><span class="sw base"></span>original (T = 1)</span>
+        </div>
+        <div id="bars"></div>
+        <div class="axis"><span></span><div class="ticks" id="ticks"></div><span></span></div>
+        <div class="rest" id="rest"></div>
+        <div class="outside" id="outside"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="llm-msg">Un LLM hace esto mismo, pero cada probabilidad la calcula una red neuronal (<em>Transformer</em>) de miles de millones de parámetros que mira <em>TODO</em> el contexto, no solo las 2 últimas palabras.</div>
+
+  <div class="card size">
+    <h3>Nuestro modelo de juguete frente a un LLM real <span class="small">(escala logarítmica: cada marca es ×1000)</span></h3>
+    <div id="sizeRows"></div>
+    <div class="size-axis"><span></span><div class="ticks" id="sizeTicks"></div><span></span></div>
+    <div class="size-facts" id="sizeFacts"></div>
+  </div>
+</section>
+</main>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+
+<!-- Corpus de entrenamiento del modelo de n-gramas (texto original redactado para esta demo) -->
+<script type="text/plain" id="corpus">
+El puente tiene un vano principal de doscientos metros y dos vanos laterales de ochenta metros. El puente se construyó por voladizos sucesivos con dovelas de hormigón pretensado. El puente cruza el río en una zona de mucha corriente, por eso las pilas se cimentaron sobre pilotes de gran diámetro. El tablero del puente es una sección en cajón de canto variable. La pila central del puente tiene sesenta metros de altura. El puente atirantado tiene un pilono de hormigón y dos planos de tirantes. Los tirantes del puente se tesan por fases para controlar la geometría del tablero. El puente arco salva un valle profundo con un arco de hormigón armado. El puente metálico se fabricó en taller por tramos y se lanzó desde el estribo. El puente mixto combina un cajón de acero con una losa superior de hormigón. El proyecto del puente incluye el cálculo de las acciones de viento, de temperatura y de sismo. El puente debe soportar el paso de vehículos pesados durante toda su vida útil. La vida útil del puente es de cien años. La inspección principal del puente se realiza cada cinco años. En la última inspección del puente se detectaron fisuras en el tablero y corrosión en algunas armaduras. El mantenimiento del puente es tan importante como su construcción.
+
+Los puentes son las obras que mejor representan la ingeniería civil. Un buen puente es seguro, funcional, económico y bonito. Los romanos construyeron puentes de piedra que todavía siguen en pie. Hoy los puentes se diseñan con modelos de cálculo por ordenador, pero el criterio del ingeniero sigue siendo fundamental. Un puente colgante sostiene el tablero con cables que cuelgan de dos grandes torres. Un puente atirantado, en cambio, sujeta el tablero con tirantes rectos anclados directamente en el pilono. Cuando el vano es corto, lo más económico suele ser un puente de vigas prefabricadas. Cuando el vano es largo, la solución suele ser un puente atirantado o un puente colgante. La elección del tipo de puente depende del terreno, del gálibo, del presupuesto y del plazo. El diseño de un puente empieza por entender el lugar, el río y las necesidades de la gente que lo va a usar.
+
+La consejería ha inaugurado esta mañana el nuevo puente sobre el río, una obra que mejorará la conexión entre los dos barrios de la ciudad. El nuevo puente tiene una longitud total de cuatrocientos metros y una anchura de veinte metros. La obra ha durado veintiocho meses y ha costado treinta millones de euros. Durante la construcción se han generado más de doscientos empleos directos. Según la directora de la obra, el mayor reto ha sido trabajar dentro del cauce sin afectar al río. El puente incluye un carril bici y dos aceras amplias para peatones. Los vecinos han celebrado la apertura del puente con una fiesta en la ribera.
+
+El parque eólico tiene veinte aerogeneradores de seis megavatios cada uno. El parque eólico se encuentra en una sierra con vientos medios de siete metros por segundo. Cada aerogenerador tiene una torre de ciento veinte metros de altura y un rotor de ciento setenta metros de diámetro. La cimentación del aerogenerador es una zapata circular de hormigón armado de veinticinco metros de diámetro. La zapata del aerogenerador se apoya sobre roca sana a tres metros de profundidad. Si el terreno es malo, la cimentación del aerogenerador se resuelve con pilotes. El hormigón de la cimentación se vierte en una sola jornada para evitar juntas frías. En cada cimentación se colocan más de cuarenta toneladas de acero. El parque eólico necesita viales de acceso con pendientes suaves y radios de giro amplios para el transporte de las palas. Las palas del aerogenerador miden más de ochenta metros de longitud. El transporte de las palas es una de las partes más delicadas del proyecto. La subestación del parque eólico eleva la tensión para conectar con la red eléctrica. Las zanjas de media tensión unen los aerogeneradores con la subestación.
+
+Antes de construir el parque eólico hay que medir el viento durante al menos un año con una torre meteorológica. Con los datos de viento se estima la producción anual de energía del parque eólico. La producción del parque eólico depende del recurso eólico, de la disposición de los aerogeneradores y de las pérdidas por estela. La disposición de los aerogeneradores en el parque se optimiza para producir más energía con menos coste. El estudio de impacto ambiental analiza el efecto del parque eólico sobre las aves, el paisaje y el ruido. La declaración de impacto ambiental puede obligar a mover algunos aerogeneradores. El parque eólico marino tiene cimentaciones especiales, como monopilotes o estructuras flotantes. El montaje de un aerogenerador necesita una grúa de gran tonelaje y días con poco viento. Cuando el viento supera el límite, el montaje se para y el equipo espera. El parque eólico se conecta a la red cuando termina la puesta en marcha.
+
+El aerogenerador transforma la energía del viento en energía eléctrica. El rotor del aerogenerador gira más despacio cuanto más grande es. La góndola del aerogenerador contiene el generador, el multiplicador y los sistemas de control. La torre del aerogenerador puede ser de acero, de hormigón o híbrida. Las cargas del aerogenerador sobre la cimentación son muy grandes, sobre todo el momento de vuelco. La cimentación del aerogenerador debe resistir el vuelco, el deslizamiento y la fatiga. El mantenimiento del parque eólico se planifica para aprovechar los días con poco viento. Un aerogenerador parado por avería deja de producir energía y de generar ingresos. El parque eólico tiene un centro de control que vigila cada aerogenerador las veinticuatro horas del día.
+
+La gestión de proyectos consiste en planificar, ejecutar y controlar el trabajo para cumplir los objetivos del proyecto. Todo proyecto tiene un alcance, un plazo y un presupuesto. Si cambia el alcance del proyecto, normalmente cambian también el plazo y el presupuesto. El jefe de proyecto es el responsable de coordinar al equipo y de informar al cliente. El jefe de proyecto revisa cada semana el avance real frente a la planificación. La planificación del proyecto se representa con un diagrama de Gantt. El camino crítico es la secuencia de actividades que determina el plazo total del proyecto. Si una actividad del camino crítico se retrasa, se retrasa todo el proyecto. La gestión de riesgos identifica los riesgos del proyecto, los evalúa y define medidas para reducirlos. Un riesgo es un evento incierto que puede afectar a los objetivos del proyecto. El registro de riesgos se actualiza en cada reunión de seguimiento. La gestión de los interesados es clave para que el proyecto salga adelante. Los interesados del proyecto son el cliente, los usuarios, la administración, los vecinos y el propio equipo.
+
+El control de costes compara el coste real con el presupuesto aprobado. El método del valor ganado permite saber si el proyecto va adelantado o retrasado y si gasta más o menos de lo previsto. Si el índice de rendimiento del coste es menor que uno, el proyecto gasta más de lo previsto. Si el índice de rendimiento del plazo es menor que uno, el proyecto va retrasado. El presupuesto del proyecto incluye una reserva para contingencias. La reserva para contingencias cubre los riesgos identificados. Un buen jefe de proyecto no esconde los problemas: los comunica pronto y propone soluciones. La comunicación con el cliente debe ser clara, frecuente y por escrito. Cada cambio en el proyecto debe pasar por el procedimiento de control de cambios. Sin control de cambios, el alcance del proyecto crece sin control y el plazo se dispara.
+
+Acta de la reunión de seguimiento número doce. Asisten el jefe de proyecto, el jefe de obra, la responsable de calidad, el coordinador de seguridad y dos representantes del cliente. El jefe de obra informa de que el avance de la obra es del sesenta por ciento. La obra lleva dos semanas de retraso por las lluvias de octubre. El cliente pide un plan para recuperar el retraso antes de fin de año. El jefe de obra propone trabajar los sábados y reforzar el equipo de encofradores. La responsable de calidad informa de que los ensayos del hormigón cumplen con la resistencia especificada. El coordinador de seguridad recuerda que es obligatorio usar el arnés en los trabajos en altura. Se acuerda revisar la planificación de la obra y presentar una nueva versión en la próxima reunión. La próxima reunión de seguimiento será el martes a las diez.
+
+Buenos días. Os envío el informe mensual de la obra con el avance, las certificaciones y los principales riesgos. Como veréis, el plazo de la obra sigue en riesgo por el retraso en el suministro de las vigas. El proveedor nos ha confirmado que las vigas llegarán la semana que viene. En cuanto lleguen las vigas, empezaremos el montaje del tablero. Por favor, revisad el informe y enviadme vuestros comentarios antes del viernes. Si tenéis cualquier duda, podemos hablar el lunes por la mañana. Un saludo.
+
+Hola a todos. Tras la visita de ayer a la obra, el cliente nos ha pedido modificar el trazado del vial de acceso para no afectar a una zona de encinas. El cambio afecta al movimiento de tierras y al drenaje del vial. Vamos a preparar una propuesta con el nuevo trazado, el coste adicional y el impacto en el plazo. Necesito que topografía actualice el levantamiento antes del miércoles. Gracias y buen trabajo.
+
+Diario de obra. Lunes. Se hormigona la zapata del aerogenerador número siete. El hormigón llega en camiones cada quince minutos y se vibra por capas. Martes. Llueve toda la mañana y se suspenden los trabajos de movimiento de tierras. Por la tarde se continúa con el ferrallado de la zapata número ocho. Miércoles. Llegan a la obra las primeras palas y se acopian junto a la plataforma. Jueves. El viento es fuerte y no se puede montar la góndola. Viernes. Se monta la góndola del aerogenerador número tres y se celebra con todo el equipo.
+
+El contratista deberá ejecutar las obras con estricta sujeción al proyecto y a las instrucciones de la dirección facultativa. El plazo de ejecución de las obras será de dieciocho meses desde la firma del acta de replanteo. El contratista deberá presentar un programa de trabajos en el plazo de un mes. El contratista será responsable de la seguridad y salud de los trabajadores en la obra. Las penalidades por demora se aplicarán cuando el contratista incumpla el plazo de ejecución. La oferta económica tendrá un peso del sesenta por ciento en la valoración. La memoria técnica tendrá un peso del cuarenta por ciento en la valoración. Se considerarán ofertas anormalmente bajas aquellas que sean inferiores en más de diez puntos a la media de las ofertas. La garantía definitiva será del cinco por ciento del importe de adjudicación.
+
+La licitación se publicó en la plataforma de contratación el lunes y el plazo de presentación de ofertas termina dentro de un mes. El equipo de estudios analiza los pliegos para decidir si conviene presentarse. Para presentarse a la licitación hace falta acreditar solvencia técnica y solvencia económica. La solvencia técnica se acredita con obras similares ejecutadas en los últimos cinco años. Si la empresa no tiene la solvencia necesaria, puede presentarse en unión temporal de empresas con un socio. La memoria técnica debe explicar el método constructivo, la planificación, el plan de calidad y las medidas ambientales. Una buena memoria técnica es concreta, está bien organizada y responde a todos los criterios de valoración. La licitación se adjudicó a la oferta con mejor puntuación total.
+
+En los proyectos internacionales el contrato suele seguir los modelos FIDIC. El libro rojo de FIDIC se usa cuando el cliente aporta el diseño y el contratista construye. El libro amarillo de FIDIC se usa cuando el contratista diseña y construye. En un proyecto internacional hay que tener en cuenta el tipo de cambio de la moneda, los impuestos locales y la legislación del país. El equipo del proyecto internacional suele ser multicultural y trabaja en inglés. La comunicación en un equipo multicultural requiere paciencia, claridad y respeto. Muchos proyectos internacionales se financian con préstamos de bancos de desarrollo. Los bancos de desarrollo exigen estándares ambientales y sociales muy estrictos. En los proyectos internacionales los riesgos políticos y los riesgos de cambio de moneda son importantes. La reclamación es el procedimiento para pedir más plazo o más dinero cuando ocurre un evento que no era responsabilidad del contratista.
+
+El hormigón es una mezcla de cemento, áridos, agua y aditivos. La resistencia del hormigón se mide con probetas que se rompen a los veintiocho días. El hormigón armado combina el hormigón, que resiste bien la compresión, con el acero, que resiste bien la tracción. El hormigón pretensado introduce una compresión previa con cables tesados para evitar la fisuración. El curado del hormigón es fundamental en verano para evitar fisuras por retracción. En invierno, el hormigón no se debe verter si la temperatura baja de cinco grados. El acero estructural se une con tornillos o con soldadura. La soldadura en obra debe ser inspeccionada por personal cualificado. La durabilidad de la estructura depende del recubrimiento de las armaduras y de la calidad del hormigón.
+
+El estudio geotécnico describe el terreno y sus propiedades. Sin un buen estudio geotécnico, la cimentación de la estructura es un riesgo. El estudio geotécnico incluye sondeos, ensayos de penetración y ensayos de laboratorio. Si aparece agua en la excavación, hay que bombearla y proteger los taludes. Los taludes de la carretera se diseñan con un coeficiente de seguridad suficiente frente al deslizamiento. En terrenos blandos se puede mejorar el terreno con columnas de grava o con precarga. El asiento de la cimentación debe ser compatible con la estructura.
+
+La carretera nueva tiene dos carriles por sentido y una mediana central. El firme de la carretera está formado por capas de mezcla bituminosa sobre una base granular. El drenaje de la carretera recoge el agua de lluvia con cunetas y la lleva a las obras de drenaje transversal. El túnel se excava con una tuneladora que avanza unos veinte metros al día. En terrenos más duros, el túnel se excava con perforación y voladura. El sostenimiento del túnel se realiza con hormigón proyectado, bulones y cerchas metálicas. La línea de ferrocarril de alta velocidad necesita curvas de radio muy grande y pendientes suaves. La presa de hormigón retiene el agua del embalse y regula el caudal del río. El aliviadero de la presa evacua el agua en las avenidas. La red de abastecimiento lleva el agua potable desde el depósito hasta las viviendas. La depuradora trata las aguas residuales antes de devolverlas al río. El puerto necesita diques de abrigo para proteger a los barcos del oleaje.
+
+La seguridad en la obra es lo primero. Todos los trabajadores deben recibir formación antes de entrar en la obra. El casco, el chaleco y las botas de seguridad son obligatorios en toda la obra. Los trabajos en altura requieren barandillas, redes o arnés. Antes de cada tajo, el encargado revisa los riesgos con su equipo. Un accidente en la obra afecta a las personas, al plazo y a la reputación de la empresa. La mejor obra es la que termina sin accidentes.
+
+El plan de calidad define los controles, los ensayos y los responsables de cada actividad de la obra. Cada lote de hormigón se controla con probetas y cada partida de acero llega con su certificado. Las no conformidades se registran, se analizan y se cierran con una acción correctora. El plan de gestión ambiental de la obra controla el polvo, el ruido, los residuos y la protección de la vegetación. Los residuos de la obra se separan en la propia obra para facilitar su reciclaje. La huella de carbono del proyecto se calcula desde el diseño. Reducir la cantidad de hormigón y de acero es la mejor forma de reducir la huella de carbono de una estructura. Las energías renovables, como la eólica y la solar, son una parte esencial de la transición energética.
+
+La planta solar fotovoltaica tiene cien megavatios de potencia y ocupa doscientas hectáreas. Los módulos de la planta solar se montan sobre seguidores que giran para seguir al sol. Los seguidores de la planta solar se hincan directamente en el terreno. Los inversores transforman la corriente continua de los módulos en corriente alterna. La planta solar se conecta a la misma subestación que el parque eólico. La hibridación de un parque eólico y una planta solar aprovecha mejor la conexión a la red.
+
+La metodología BIM permite trabajar con un modelo digital compartido del proyecto. Con el modelo BIM se detectan interferencias entre disciplinas antes de llegar a la obra. El gemelo digital de una infraestructura recoge datos de sensores para conocer su estado en tiempo real. El diseño generativo explora miles de alternativas y propone las mejores según los objetivos del proyecto. La inteligencia artificial puede ayudar a revisar pliegos, resumir informes y redactar borradores. La inteligencia artificial no sustituye al ingeniero, pero el ingeniero que use la inteligencia artificial trabajará mejor. Los datos del proyecto deben ser fiables, porque un modelo con malos datos da malos resultados. Un modelo de lenguaje predice la siguiente palabra a partir de las anteriores.
+
+El jefe de obra llega a la obra a las siete de la mañana y revisa los tajos del día. El jefe de obra habla con los encargados, con los subcontratistas y con la dirección facultativa. El jefe de obra dice que una obra bien planificada es una obra tranquila. El jefe de obra siempre pide los planos de la última revisión. Cuando algo falla en la obra, el jefe de obra busca primero una solución y después a los responsables. El encargado conoce la obra mejor que nadie. Los encofradores, los ferrallistas y los gruistas son los que de verdad levantan la obra. En la obra se aprende más en un mes que en un año de oficina.
+
+El cliente quiere la obra terminada en plazo, dentro del presupuesto y con calidad. El cliente pide informes claros y sin sorpresas. El cliente aprueba las certificaciones mensuales de la obra. El cliente puede pedir cambios, pero cada cambio tiene un coste y un plazo. Si el cliente está contento, es más fácil conseguir el siguiente proyecto. La confianza del cliente se gana con resultados y con transparencia.
+
+Al terminar el proyecto, el equipo se reúne para analizar las lecciones aprendidas. Las lecciones aprendidas recogen lo que salió bien, lo que salió mal y lo que haríamos de otra forma. En este proyecto aprendimos que la planificación de los suministros es tan importante como la planificación de la obra. También aprendimos que la comunicación diaria con el cliente evita muchos conflictos. El cierre del proyecto incluye la recepción de la obra, la liquidación del contrato y el archivo de la documentación. La recepción de la obra se firma cuando la obra está terminada y cumple el proyecto. Durante el plazo de garantía, el contratista debe reparar los defectos que aparezcan.
+
+En la asignatura de gestión de proyectos los alumnos preparan la oferta de una obra real. Cada grupo debe estimar el presupuesto, planificar el plazo y analizar los riesgos del proyecto. La ingeniería civil diseña, construye y mantiene las infraestructuras que usa la sociedad. Las carreteras, los puentes, los puertos, las presas y los parques eólicos son obras de ingeniería civil. Un ingeniero civil necesita conocimientos técnicos, pero también capacidad para comunicar y trabajar en equipo. Los proyectos de ingeniería son cada vez más grandes, más complejos y más internacionales.
+
+La medición del proyecto cuantifica cada unidad de obra: metros cúbicos de excavación, metros cúbicos de hormigón, kilos de acero y metros cuadrados de encofrado. El presupuesto del proyecto se obtiene multiplicando la medición por el precio unitario de cada unidad de obra. El precio unitario incluye la mano de obra, la maquinaria, los materiales y los costes indirectos. El coste de la cimentación depende sobre todo del volumen de hormigón y de la cantidad de acero. En un parque eólico, las cimentaciones y los viales pueden suponer una parte importante del coste de la obra civil. Optimizar el diseño de las cimentaciones reduce el coste del parque eólico.
+
+La obra empezó en marzo con el desbroce y el movimiento de tierras. La obra avanza según la planificación, salvo por el retraso en la cimentación de la pila dos. La obra se paró durante una semana por un hallazgo arqueológico. La obra necesita una nueva licencia para ocupar el camino municipal. La obra tiene una plantilla media de ochenta personas. La obra terminará en diciembre si no hay más lluvias. La obra se entregó al cliente con un mes de adelanto.
+
+El proyecto se adjudicó a la empresa que presentó la mejor oferta técnica y económica. El proyecto tiene un presupuesto de doce millones de euros y un plazo de dos años. El proyecto incluye la redacción del proyecto constructivo, la dirección de obra y la puesta en marcha. El proyecto se divide en fases para controlar mejor el avance. El proyecto se retrasó por la tramitación ambiental. El proyecto terminó en plazo gracias al esfuerzo de todo el equipo.
+
+¿Qué es un vano? El vano es la distancia entre dos apoyos consecutivos de un puente. ¿Qué es un estribo? El estribo es el apoyo extremo del puente, que también contiene las tierras del terraplén. ¿Qué es una dovela? Una dovela es cada una de las piezas en las que se divide el tablero de un puente construido por voladizos. ¿Qué es el gálibo? El gálibo es la altura libre que debe quedar debajo del puente. ¿Qué es un hito? Un hito es un evento importante del proyecto, como la firma del contrato o la entrega de la obra. ¿Qué es el camino crítico? El camino crítico es la cadena de actividades sin holgura del proyecto.
+
+La dirección de obra comprueba que la obra se ejecuta según el proyecto. La dirección de obra firma las certificaciones y aprueba los cambios. Si la dirección de obra detecta un defecto, ordena repararlo antes de seguir. La dirección facultativa y el contratista se reúnen cada semana en la obra. En la reunión se revisan el avance, la calidad, la seguridad y los problemas pendientes.
+
+El equipo de proyecto trabaja mejor cuando todos conocen los objetivos. El equipo de proyecto celebra los hitos y aprende de los errores. Un buen equipo comparte la información, pide ayuda a tiempo y cumple lo que promete. El líder del equipo escucha, decide y da ejemplo. En un proyecto largo, mantener la motivación del equipo es tan importante como controlar el plazo.
+
+El viento es el recurso del parque eólico y también un riesgo para la obra. El viento fuerte impide montar las palas y obliga a parar las grúas. Por eso la planificación del montaje del parque eólico incluye días de reserva por viento. En invierno el viento es más fuerte y la producción del parque eólico es mayor. En verano hay menos viento y se aprovecha para hacer el mantenimiento.
+
+El agua es el principal enemigo de las obras de tierra. Si el drenaje falla, el terraplén se satura y puede deslizar. Por eso el drenaje se proyecta con cuidado y se revisa después de cada tormenta. Una cuneta limpia evita muchos problemas en la carretera. El mantenimiento del drenaje es barato, pero su falta sale muy cara.
+
+El puente necesita una inspección básica cada año y una inspección principal cada cinco años. En la inspección del puente se revisan los apoyos, las juntas, el drenaje, las barandillas y el estado del hormigón. Si la inspección del puente detecta daños graves, se limita el paso de vehículos pesados hasta su reparación. La reparación del puente puede incluir el refuerzo del tablero con fibra de carbono o la sustitución de los apoyos. El puente antiguo se puede ensanchar o sustituir por un puente nuevo. Muchos puentes de nuestras carreteras tienen más de cincuenta años y necesitan un plan de mantenimiento. Un sistema de monitorización con sensores permite conocer el comportamiento del puente en tiempo real.
+
+Muchos parques eólicos antiguos se van a repotenciar. La repotenciación del parque eólico consiste en sustituir los aerogeneradores antiguos por aerogeneradores más grandes y más eficientes. Con menos aerogeneradores, el parque eólico repotenciado produce más energía. La repotenciación obliga a revisar las cimentaciones, los viales y la subestación. En algunos casos se puede reutilizar parte de la infraestructura del parque eólico antiguo. El desmantelamiento de los aerogeneradores antiguos genera residuos que hay que gestionar, sobre todo las palas.
+
+El transporte de un aerogenerador necesita decenas de camiones especiales. Las palas se transportan de una en una y las secciones de la torre también. Antes del transporte se estudia la ruta desde el puerto hasta el parque eólico para comprobar las curvas, los puentes y las rotondas. A veces hay que reforzar un puente o desmontar una rotonda para que pasen las palas. El transporte de las palas se hace de noche para molestar menos al tráfico.
+
+La planificación de la obra organiza las actividades, los recursos y los plazos. La planificación de la obra se revisa cada mes con el avance real. Una buena planificación de la obra tiene en cuenta la lluvia, el viento, las vacaciones y los plazos de suministro. Si la planificación de la obra es poco realista, el retraso aparece desde el primer mes. El plan de trabajos debe mostrar el camino crítico y las holguras de cada actividad. Cuando la obra se retrasa, se pueden añadir recursos, trabajar a turnos o cambiar el orden de las actividades.
+
+Preparar una oferta exige estudiar el proyecto, visitar el emplazamiento y pedir precios a los proveedores. El equipo de estudios calcula el coste directo, el coste indirecto, el riesgo y el beneficio. Si la oferta es demasiado alta, se pierde la licitación. Si la oferta es demasiado baja, se gana la licitación pero se pierde dinero en la obra. Por eso una buena oferta es la que equilibra el precio, el riesgo y la calidad técnica. La decisión de presentarse a una licitación depende de la experiencia, de la solvencia, de la carga de trabajo y del riesgo.
+
+La reunión de arranque del proyecto sirve para presentar al equipo, revisar el alcance y acordar la forma de trabajar. En la reunión de arranque se definen los canales de comunicación, el calendario de entregables y el procedimiento de control de cambios. En un proyecto internacional, la reunión de arranque se hace a menudo por videoconferencia. El cliente presenta sus objetivos y el equipo presenta la planificación del proyecto. Al final de la reunión se reparte un acta con las tareas, los responsables y las fechas.
+
+El cálculo de la estructura comprueba que resiste las cargas con un margen de seguridad. Las cargas de la estructura incluyen el peso propio, las sobrecargas de uso, el viento, la nieve y el sismo. El modelo de cálculo de la estructura se hace con elementos finitos. Los resultados del cálculo se comprueban siempre con números sencillos hechos a mano. Si el resultado del cálculo parece raro, lo normal es que haya un error en el modelo. La estructura debe cumplir los estados límite últimos y los estados límite de servicio.
+
+Un modelo de lenguaje grande se entrena con enormes cantidades de texto para predecir la siguiente palabra. El modelo de lenguaje no busca la respuesta en una base de datos: genera el texto palabra a palabra. Por eso el modelo de lenguaje a veces se inventa datos que parecen correctos. El ingeniero debe revisar siempre lo que escribe la inteligencia artificial. La inteligencia artificial local se ejecuta en los ordenadores de la propia empresa, sin enviar los datos a internet. La inteligencia artificial puede ayudar a buscar requisitos en un pliego, comparar ofertas o preparar el acta de una reunión.
+
+El ingeniero calcula, el encargado organiza y el operario construye. Todos son necesarios para que la obra salga bien. La ingeniería es trabajo en equipo. El mejor proyecto es el que se puede construir con seguridad, en plazo y dentro del presupuesto. El peor proyecto es el que nadie revisó antes de empezar la obra.
+</script>
+
+<!-- Motor de n-gramas: funciones puras, sin acceso al DOM -->
+<script id="ngram-engine">
+var NGram = (function () {
+  'use strict';
+  var WORD_RE = /[0-9]+(?:[.,][0-9]+)*|[a-záéíóúüñ]+|[.,;:?!¿¡]/g;
+
+  function tokenize(text) {
+    return (String(text).toLowerCase().match(WORD_RE)) || [];
+  }
+
+  function inc(map, key, next) {
+    var e = map.get(key);
+    if (!e) { e = { n: 0, f: new Map() }; map.set(key, e); }
+    e.n++;
+    e.f.set(next, (e.f.get(next) || 0) + 1);
+  }
+
+  // Entrena un modelo de trigramas con backoff a bigramas y unigramas.
+  function build(text) {
+    var toks = tokenize(text);
+    var ids = new Map(), words = [];
+    function id(w) {
+      var i = ids.get(w);
+      if (i === undefined) { i = words.length; ids.set(w, i); words.push(w); }
+      return i;
+    }
+    var seq = [id('.')];                 // el texto empieza "como tras un punto"
+    for (var t = 0; t < toks.length; t++) seq.push(id(toks[t]));
+    var V = words.length;
+    var uni = new Float64Array(V), bi = new Map(), tri = new Map();
+    for (var k = 0; k < seq.length; k++) {
+      uni[seq[k]]++;
+      if (k >= 1) inc(bi, seq[k - 1], seq[k]);
+      if (k >= 2) inc(tri, seq[k - 2] * V + seq[k - 1], seq[k]);
+    }
+    var uniP = new Float64Array(V);
+    for (var i = 0; i < V; i++) uniP[i] = uni[i] / seq.length;
+    var nBi = 0, nTri = 0;
+    bi.forEach(function (e) { nBi += e.f.size; });
+    tri.forEach(function (e) { nTri += e.f.size; });
+    return { words: words, ids: ids, V: V, N: toks.length, uni: uni, uniP: uniP, bi: bi, tri: tri,
+             nUni: V, nBi: nBi, nTri: nTri };
+  }
+
+  // Descuento absoluto: se reserva una parte de la probabilidad para el nivel inferior (backoff).
+  var D_TRI = 0.3, D_BI = 0.2;
+  function mix(lower, e, D) {
+    var lambda = D * e.f.size / e.n;
+    var out = new Float64Array(lower.length);
+    for (var i = 0; i < out.length; i++) out[i] = lambda * lower[i];
+    e.f.forEach(function (c, w) { out[w] += Math.max(c - D, 0) / e.n; });
+    return { p: out, own: 1 - lambda };
+  }
+
+  // ctxIds: ids de las palabras de contexto (-1 = palabra desconocida). order: 2 o 3.
+  function distribution(m, ctxIds, order) {
+    var p = m.uniP, info = { level: 'uni', n: 0, own: 1 };
+    var L = ctxIds.length;
+    var v = L >= 1 ? ctxIds[L - 1] : -1;
+    var u = L >= 2 ? ctxIds[L - 2] : -1;
+    if (v >= 0 && m.bi.has(v)) {
+      var eb = m.bi.get(v), rb = mix(p, eb, D_BI);
+      p = rb.p; info = { level: 'bi', n: eb.n, own: rb.own, triMissing: order >= 3 };
+      if (order >= 3 && u >= 0 && m.tri.has(u * m.V + v)) {
+        var et = m.tri.get(u * m.V + v), rt = mix(p, et, D_TRI);
+        p = rt.p; info = { level: 'tri', n: et.n, own: rt.own };
+      }
+    }
+    return { p: p, info: info };
+  }
+
+  function countsAfter(m, ctxIds, order, w) {
+    var L = ctxIds.length, v = ctxIds[L - 1], u = ctxIds[L - 2];
+    var out = { tri: 0, bi: 0 };
+    if (v >= 0 && m.bi.has(v)) out.bi = m.bi.get(v).f.get(w) || 0;
+    if (order >= 3 && u >= 0 && v >= 0 && m.tri.has(u * m.V + v)) out.tri = m.tri.get(u * m.V + v).f.get(w) || 0;
+    return out;
+  }
+
+  function applyTemperature(p, T) {
+    var n = p.length, q = new Float64Array(n), maxI = 0, i;
+    for (i = 1; i < n; i++) if (p[i] > p[maxI]) maxI = i;
+    if (T < 0.025) { q[maxI] = 1; return q; }
+    var lmax = Math.log(p[maxI]), Z = 0;
+    for (i = 0; i < n; i++) {
+      var v = p[i] > 0 ? Math.exp((Math.log(p[i]) - lmax) / T) : 0;
+      q[i] = v; Z += v;
+    }
+    for (i = 0; i < n; i++) q[i] /= Z;
+    return q;
+  }
+
+  function topK(p, k) {
+    var idx = [];
+    for (var i = 0; i < p.length; i++) idx.push(i);
+    idx.sort(function (a, b) { return p[b] - p[a]; });
+    return idx.slice(0, k);
+  }
+
+  function sample(q, rnd) {
+    var r = rnd(), last = 0;
+    for (var i = 0; i < q.length; i++) {
+      if (q[i] > 0) { last = i; r -= q[i]; if (r <= 0) return i; }
+    }
+    return last;
+  }
+
+  return { tokenize: tokenize, build: build, distribution: distribution, countsAfter: countsAfter,
+           applyTemperature: applyTemperature, topK: topK, sample: sample };
+})();
+</script>
+
+<!-- Tokenizador BPE real: gpt-tokenizer 3.4.0 (MIT), codificación o200k_base, copia local -->
+<script src="vendor/gpt-tokenizer-3.4.0/o200k_base.js"></script>
+
+<script id="app">
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+
+  // Formato numérico español: 12.345,6
+  function fmt(x, dec) {
+    dec = dec || 0;
+    var s = Math.abs(x).toFixed(dec).split('.');
+    s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return (x < 0 ? '−' : '') + s[0] + (s[1] ? ',' + s[1] : '');
+  }
+  function fmtUSD(x) {
+    if (!isFinite(x)) return '–';
+    if (x === 0) return '0 $';
+    if (x < 0.01) {
+      var d = Math.min(8, Math.max(2, 1 - Math.floor(Math.log10(x))));
+      return fmt(x, d) + ' $';
+    }
+    if (x < 1000) return fmt(x, 2) + ' $';
+    return fmt(x, 0) + ' $';
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* ---------------- Parámetros de URL y pestañas ---------------- */
+  var params = new URLSearchParams(location.search);
+  var EMBED = params.get('embed') === '1';
+  var modoParam = params.get('modo');
+  if (EMBED) document.body.classList.add('embed');
+  if (EMBED && (modoParam === 'tokens' || modoParam === 'siguiente')) document.body.classList.add('embed-solo');
+
+  var tabs = document.querySelectorAll('.tab');
+  function showTab(m) {
+    tabs.forEach(function (b) {
+      var on = b.dataset.modo === m;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+      $('panel-' + b.dataset.modo).hidden = !on;
+    });
+    if (m === 'siguiente') Gen.render();
+  }
+  tabs.forEach(function (b) {
+    b.addEventListener('click', function () {
+      showTab(b.dataset.modo);
+      try { var u = new URL(location.href); u.searchParams.set('modo', b.dataset.modo); history.replaceState(null, '', u.toString()); } catch (e) { /* file:// puede no permitirlo */ }
+    });
+    b.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
+        var other = b.dataset.modo === 'tokens' ? 'siguiente' : 'tokens';
+        showTab(other); document.getElementById('tab-' + other).focus();
+      }
+    });
+  });
+
+  /* ---------------- Tooltip compartido ---------------- */
+  var tip = $('tip');
+  function showTip(html, el) {
+    tip.innerHTML = html; tip.hidden = false;
+    var r = el.getBoundingClientRect(), tr = tip.getBoundingClientRect();
+    var x = Math.min(Math.max(8, r.left + r.width / 2 - tr.width / 2), window.innerWidth - tr.width - 8);
+    var y = r.top - tr.height - 10;
+    if (y < 8) y = r.bottom + 10;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  function hideTip() { tip.hidden = true; }
+
+  /* =====================================================================
+     PESTAÑA 1 · TOKENIZADOR
+     ===================================================================== */
+  var TOK = window.GPTTokenizer_o200k_base || null;
+  var EX = {
+    es: 'El parque eólico tiene veinte aerogeneradores de 6 MW. La cimentación de cada aerogenerador es una zapata circular de hormigón armado de 25 metros de diámetro, apoyada sobre roca a 3 metros de profundidad. Antes de hormigonar, la dirección de obra revisa la ferralla y los pernos de anclaje de la virola.',
+    en: 'The wind farm has twenty 6 MW wind turbines. The foundation of each turbine is a circular reinforced concrete footing 25 metres in diameter, resting on rock at a depth of 3 metres. Before concreting, the site supervision team checks the reinforcement and the anchor bolts of the embedded ring.',
+    py: 'def peso_zapata(diametro, canto, densidad=25.0):\n    """Peso propio de una zapata circular (kN)."""\n    area = 3.14159 * (diametro / 2) ** 2\n    return area * canto * densidad\n\nprint(peso_zapata(25, 3.2))  # 39269.875',
+    num: 'Presupuesto: 12.457.893,25 €\nExpediente: CON-2026/004571\nπ ≈ 3,14159265358979\nMomento: M = q·L²/8 = 25·40²/8 = 5000 kN·m\nNúmero largo: 1234567890123'
+  };
+  var NUMS = ['2026', '1234567890', '3,14159', '12.457.893,25 €', 'L² = 1600 m²'];
+
+  function hex(bytes) {
+    return Array.prototype.map.call(bytes, function (b) { return b.toString(16).toUpperCase().padStart(2, '0'); }).join(' ');
+  }
+
+  // Devuelve un trozo por token. Los tokens que son solo una parte de un carácter
+  // (bytes UTF-8 sueltos) se marcan como fragmento.
+  function tokenPieces(text) {
+    var ids = TOK.encode(text);
+    var core = TOK.bytePairEncodingCoreProcessor;
+    var dec = new TextDecoder('utf-8'), enc = new TextEncoder();
+    return ids.map(function (id) {
+      var raw = core && core.tryDecodeToken ? core.tryDecodeToken(id) : undefined;
+      var isStr = typeof raw === 'string';
+      var bytes = isStr ? enc.encode(raw) : (raw && typeof raw === 'object' && 'length' in raw ? raw : enc.encode(TOK.decode([id])));
+      var s = dec.decode(bytes, { stream: true });
+      return { id: id, text: s, bytes: bytes, frag: !isStr && !!raw };
+    });
+  }
+
+  function appendVisible(el, text, showWs) {
+    var buf = '';
+    function flush() { if (buf) { el.appendChild(document.createTextNode(buf)); buf = ''; } }
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (ch === ' ' || ch === '\n' || ch === '\t' || ch === '\r') {
+        if (!showWs && ch === ' ') { buf += ' '; continue; }
+        flush();
+        var w = document.createElement('span'); w.className = 'ws';
+        w.textContent = ch === ' ' ? '·' : ch === '\n' ? '↵' : ch === '\t' ? '⇥' : '␍';
+        el.appendChild(w);
+      } else buf += ch;
+    }
+    flush();
+  }
+
+  function makePill(p, k, showWs) {
+    var span = document.createElement('span');
+    span.className = 'pill c' + (k % 5) + (p.frag ? ' frag' : '');
+    span.dataset.k = k; span.dataset.id = p.id;
+    if (p.frag) span.dataset.hex = hex(p.bytes);
+    var t = document.createElement('span'); t.className = 't';
+    if (p.frag && p.text === '') {
+      var h = document.createElement('span'); h.className = 'hex'; h.textContent = '‹' + hex(p.bytes) + '›'; t.appendChild(h);
+    } else appendVisible(t, p.text, showWs);
+    span.appendChild(t);
+    var idEl = document.createElement('span'); idEl.className = 'id'; idEl.textContent = p.id;
+    span.appendChild(idEl);
+    return span;
+  }
+
+  var txt = $('txt'), pillsEl = $('pills');
+  var lastTokCount = 0, lastWords = 0;
+
+  function countWords(text) { return (text.match(/\S+/g) || []).length; }
+
+  function renderTokens() {
+    var text = txt.value;
+    var nChars = Array.from(text).length, nWords = countWords(text);
+    $('sChar').textContent = fmt(nChars);
+    $('sWord').textContent = fmt(nWords);
+    if (!TOK) { $('sTok').textContent = '–'; $('sRatio').textContent = '–'; return; }
+    var pieces = tokenPieces(text);
+    var showWs = $('showSpaces').checked;
+    var frag = document.createDocumentFragment();
+    pieces.forEach(function (p, k) {
+      frag.appendChild(makePill(p, k, showWs));
+      var nl = (p.text.match(/\n/g) || []).length;
+      for (var j = 0; j < nl; j++) frag.appendChild(document.createElement('br'));
+    });
+    pillsEl.textContent = '';
+    if (!pieces.length) {
+      var em = document.createElement('span'); em.className = 'empty-msg';
+      em.textContent = 'Escribe algo o elige un ejemplo para ver sus tokens.';
+      pillsEl.appendChild(em);
+    } else pillsEl.appendChild(frag);
+    lastTokCount = pieces.length; lastWords = nWords;
+    $('sTok').textContent = fmt(pieces.length);
+    $('sRatio').textContent = nWords ? fmt(pieces.length / nWords, 2) : '–';
+    renderCost();
+  }
+
+  function renderCost() {
+    var pin = Math.max(0, parseFloat($('pIn').value) || 0);
+    var pout = Math.max(0, parseFloat($('pOut').value) || 0);
+    var tout = Math.max(0, parseFloat($('tOut').value) || 0);
+    var n = Math.max(1, Math.round(parseFloat($('nReq').value) || 1));
+    var cin = lastTokCount / 1e6 * pin, cout = tout / 1e6 * pout, one = cin + cout;
+    $('cOne').textContent = fmtUSD(one);
+    $('cTotK').textContent = 'Total (' + fmt(n) + ' consultas)';
+    $('cTot').textContent = fmtUSD(one * n);
+    $('cDet').textContent = 'Por consulta: entrada ' + fmt(lastTokCount) + ' tokens → ' + fmtUSD(cin) +
+      ' · salida ' + fmt(tout) + ' tokens → ' + fmtUSD(cout) + '.';
+    if (lastWords >= 5 && lastTokCount > 0) {
+      var r = lastTokCount / lastWords, pl = Math.round(50000 * r);
+      $('pliego').innerHTML = 'Con esta proporción, un pliego de 100 páginas (~50.000 palabras) serían <b>≈ ' + fmt(pl) +
+        ' tokens</b>: leerlo una vez costaría ' + fmtUSD(pl / 1e6 * pin) + ' y ' +
+        (pl <= 128000 ? 'cabe' : '<b>no cabe</b>') + ' en una ventana de contexto de 128.000 tokens.';
+    } else $('pliego').textContent = '';
+  }
+
+  function renderCompare() {
+    if (!TOK) return;
+    var rows = [
+      { k: 'Español', cls: 'es', text: EX.es },
+      { k: 'Inglés', cls: '', text: EX.en }
+    ];
+    rows.forEach(function (r) { r.n = TOK.encode(r.text).length; r.w = countWords(r.text); });
+    var max = Math.max(rows[0].n, rows[1].n);
+    $('cmp').innerHTML = rows.map(function (r) {
+      return '<div class="cmp-row"><span class="label">' + r.k + '</span><div class="cmp-track"><div class="cmp-fill ' + r.cls +
+        '" style="width:' + (100 * r.n / max).toFixed(1) + '%"></div></div><span class="cmp-val">' + r.n + '</span></div>';
+    }).join('');
+    var extra = Math.round(100 * (rows[0].n / rows[1].n - 1));
+    $('cmpMsg').innerHTML = 'El párrafo en español necesita <b class="big">+' + extra + ' %</b> tokens (' +
+      fmt(rows[0].n / rows[0].w, 2) + ' tokens/palabra frente a ' + fmt(rows[1].n / rows[1].w, 2) +
+      '): <b>más coste, más lentitud y menos texto en el contexto</b>. El vocabulario se aprendió con mucho más inglés.';
+    var numsEl = $('nums'); numsEl.textContent = '';
+    NUMS.forEach(function (s) {
+      var row = document.createElement('div'); row.className = 'r';
+      var src = document.createElement('span'); src.className = 'src'; src.textContent = s; row.appendChild(src);
+      var pcs = tokenPieces(s);
+      pcs.forEach(function (p, k) { row.appendChild(makePill(p, k, true)); });
+      var c = document.createElement('span'); c.className = 'cnt'; c.textContent = pcs.length + ' tokens'; row.appendChild(c);
+      numsEl.appendChild(row);
+    });
+  }
+
+  function onPillOver(ev) {
+    var p = ev.target.closest && ev.target.closest('.pill');
+    if (!p) return;
+    var html = 'Token nº <b>' + (Number(p.dataset.k) + 1) + '</b> · ID <b>' + p.dataset.id + '</b>';
+    if (p.dataset.hex) html += '<br>Fragmento: solo una parte de un carácter (bytes UTF-8: ' + esc(p.dataset.hex) + ')';
+    showTip(html, p);
+  }
+
+  if (!TOK) {
+    $('tokErr').innerHTML = '<p class="err">No se ha podido cargar el tokenizador (<code>vendor/gpt-tokenizer-3.4.0/o200k_base.js</code>). ' +
+      'Copia la carpeta <b>demos</b> completa, incluida la subcarpeta <b>vendor</b>, y vuelve a abrir esta página.</p>';
+  }
+  var exTimer = null;
+  txt.addEventListener('input', function () { clearTimeout(exTimer); exTimer = setTimeout(renderTokens, 60); });
+  $('showSpaces').addEventListener('change', renderTokens);
+  $('showIds').addEventListener('change', function () { pillsEl.classList.toggle('show-ids', this.checked); });
+  ['pIn', 'pOut', 'tOut', 'nReq'].forEach(function (id) { $(id).addEventListener('input', renderCost); });
+  document.querySelectorAll('[data-ex]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.dataset.ex;
+      txt.value = k === 'clear' ? '' : EX[k];
+      document.querySelectorAll('[data-ex]').forEach(function (o) { o.classList.toggle('on', o === b && k !== 'clear'); });
+      renderTokens();
+      if (k === 'clear') txt.focus();
+    });
+  });
+  [pillsEl, $('nums')].forEach(function (el) {
+    el.addEventListener('mouseover', onPillOver);
+    el.addEventListener('mouseleave', hideTip);
+  });
+  txt.value = EX.es;
+  document.querySelector('[data-ex="es"]').classList.add('on');
+  renderTokens();
+  renderCompare();
+
+  /* =====================================================================
+     PESTAÑA 2 · PREDICCIÓN DE LA SIGUIENTE PALABRA
+     ===================================================================== */
+  var Gen = (function () {
+    var corpusText = $('corpus').textContent;
+    var M = NGram.build(corpusText);
+    var STARTS = ['el puente', 'el parque eólico', 'la obra', 'el jefe de proyecto', 'el hormigón', 'el cliente', 'la inteligencia artificial'];
+    var DISPLAY = { fidic: 'FIDIC', bim: 'BIM', gantt: 'Gantt' };
+    var startWords = NGram.tokenize(STARTS[1]);
+    var genWords = [];
+    var order = 3, T = 1;
+    var cur = null;            // {p, info, q, top}
+    var busy = false, stop = false, newIdx = -1;
+
+    function ctxIds() {
+      return startWords.concat(genWords).map(function (w) { var i = M.ids.get(w); return i === undefined ? -1 : i; });
+    }
+    function allWords() { return startWords.concat(genWords); }
+
+    function compute() {
+      var d = NGram.distribution(M, ctxIds(), order);
+      var top = NGram.topK(d.p, 10);
+      cur = { p: d.p, info: d.info, top: top };
+      applyT();
+    }
+    function applyT() { cur.q = NGram.applyTemperature(cur.p, T); }
+
+    // ---- Texto generado ----
+    function renderText() {
+      var gen = $('gen'); gen.textContent = '';
+      var words = allWords(), nStart = startWords.length, win = order - 1;
+      var cap = true, prev = null;
+      words.forEach(function (w, i) {
+        var punct = /^[.,;:?!]$/.test(w);
+        if (i > 0 && !punct && prev !== '¿' && prev !== '¡') gen.appendChild(document.createTextNode(' '));
+        var s = DISPLAY[w] || w;
+        if (cap && /^[a-záéíóúüñ]/.test(s)) s = s.charAt(0).toUpperCase() + s.slice(1);
+        var span = document.createElement('span');
+        span.className = 'w' + (i >= nStart ? ' g' : '') + (M.ids.has(w) ? '' : ' unk') + (i >= words.length - win ? ' win' : '') + (i === newIdx ? ' new' : '');
+        span.textContent = s;
+        if (!M.ids.has(w)) span.title = 'Palabra que no aparece en el corpus';
+        gen.appendChild(span);
+        if (/^[.?!]$/.test(w)) cap = true; else if (w !== '¿' && w !== '¡') cap = false;
+        prev = w;
+      });
+      var c = document.createElement('span'); c.className = 'cursor'; gen.appendChild(c);
+      gen.scrollTop = gen.scrollHeight;
+      newIdx = -1;
+
+      // Ventana que mira el modelo
+      var looks = $('looks'); looks.textContent = '';
+      words.slice(-win).forEach(function (w) {
+        var b = document.createElement('span'); b.className = 'ctxw'; b.textContent = '«' + (DISPLAY[w] || w) + '»';
+        looks.appendChild(b); looks.appendChild(document.createTextNode(' '));
+      });
+      var more = words.length - win;
+      if (more > 0) {
+        var s2 = document.createElement('span'); s2.className = 'small';
+        s2.textContent = more === 1 ? '(y olvida la palabra anterior)' : '(y olvida las ' + fmt(more) + ' anteriores)';
+        looks.appendChild(s2);
+      }
+    }
+
+    function q(w) { return '«' + (DISPLAY[w] || w) + '»'; }
+    function renderLevel() {
+      var words = allWords(), L = words.length, v = words[L - 1], u = words[L - 2];
+      var inf = cur.info, html;
+      if (inf.level === 'tri') {
+        html = 'He visto ' + q(u) + ' ' + q(v) + ' <b>' + fmt(inf.n) + ' ' + (inf.n === 1 ? 'vez' : 'veces') + '</b> en el corpus: uso <b>trigramas</b> (lo que vino detrás). ' +
+          '<span class="small">Un ' + Math.round(100 * (1 - inf.own)) + ' % se reparte por backoff con lo que suele seguir a ' + q(v) + '.</span>';
+      } else if (inf.level === 'bi' && inf.triMissing && L >= 2) {
+        html = 'Nunca he visto ' + q(u) + ' ' + q(v) + ' → <b>backoff a bigramas</b>: solo miro ' + q(v) + ' (visto ' + fmt(inf.n) + ' veces).';
+      } else if (inf.level === 'bi' && order >= 3) {
+        html = 'Solo hay una palabra de contexto: miro ' + q(v) + ' (visto ' + fmt(inf.n) + ' ' + (inf.n === 1 ? 'vez' : 'veces') + ' en el corpus).';
+      } else if (inf.level === 'bi') {
+        html = 'Modo <b>bigramas</b>: solo miro ' + q(v) + ' (visto ' + fmt(inf.n) + ' ' + (inf.n === 1 ? 'vez' : 'veces') + ' en el corpus).';
+      } else {
+        html = (L ? 'No conozco ' + q(v) + ': ' : '') + 'solo puedo usar la <b>frecuencia general</b> de cada palabra (unigramas). ¡Casi aleatorio!';
+      }
+      $('level').innerHTML = html;
+    }
+
+    // ---- Barras ----
+    var rows = [];
+    function buildBars() {
+      var bars = $('bars');
+      for (var i = 0; i < 10; i++) {
+        var r = document.createElement('div'); r.className = 'bar-row';
+        r.innerHTML = '<span class="word"></span><div class="track"><div class="fill"></div><div class="base"></div></div><span class="val"></span>';
+        r.dataset.slot = i;
+        bars.appendChild(r);
+        rows.push(r);
+      }
+      bars.addEventListener('mouseover', function (ev) {
+        var r = ev.target.closest('.bar-row'); if (!r || !cur) return;
+        var w = cur.top[Number(r.dataset.slot)]; if (w === undefined) return;
+        var words = allWords(), cnt = NGram.countsAfter(M, ctxIds(), order, w);
+        var html = '<b>' + esc(DISPLAY[M.words[w]] || M.words[w]) + '</b>: ' + pct(cur.q[w]) + ' (con T = 1: ' + pct(cur.p[w]) + ')';
+        if (cur.info.level === 'tri') html += '<br>Visto ' + cnt.tri + ' veces tras «' + esc(words[words.length - 2]) + ' ' + esc(words[words.length - 1]) + '»';
+        if (cur.info.level !== 'uni') html += '<br>Visto ' + cnt.bi + ' veces tras «' + esc(words[words.length - 1]) + '»';
+        showTip(html, r.querySelector('.track'));
+      });
+      bars.addEventListener('mouseleave', hideTip);
+    }
+    function pct(x) {
+      var v = 100 * x;
+      return (v >= 10 ? fmt(v, 0) : v >= 1 ? fmt(v, 1) : v >= 0.1 ? fmt(v, 2) : '< 0,1') + ' %';
+    }
+    function niceMax(x) {
+      var steps = [0.05, 0.1, 0.2, 0.25, 0.5, 1];
+      for (var i = 0; i < steps.length; i++) if (x <= steps[i] + 1e-9) return steps[i];
+      return 1;
+    }
+    function renderBars() {
+      var top = cur.top, maxV = 0;
+      top.forEach(function (w) { maxV = Math.max(maxV, cur.q[w], cur.p[w]); });
+      var sc = niceMax(maxV);
+      top.forEach(function (w, i) {
+        var r = rows[i];
+        r.querySelector('.word').textContent = DISPLAY[M.words[w]] || M.words[w];
+        r.querySelector('.fill').style.width = (100 * cur.q[w] / sc).toFixed(2) + '%';
+        r.querySelector('.base').style.width = (100 * cur.p[w] / sc).toFixed(2) + '%';
+        r.querySelector('.val').textContent = pct(cur.q[w]);
+      });
+      var ticks = $('ticks');
+      ticks.innerHTML = '<span>0 %</span><span>' + fmt(50 * sc, sc < 0.1 ? 1 : 0) + ' %</span><span>' + fmt(100 * sc, 0) + ' %</span>';
+      var sumTop = top.reduce(function (a, w) { return a + cur.q[w]; }, 0);
+      $('rest').innerHTML = 'Resto del vocabulario (' + fmt(M.V - 10) + ' palabras): <b>' + pct(Math.max(0, 1 - sumTop)) + '</b>';
+    }
+
+    function tempMsg() {
+      var m;
+      if (T < 0.025) m = '<b>T = 0:</b> elige siempre la más probable. Totalmente determinista: el texto se repite y suele entrar en bucles.';
+      else if (T < 0.6) m = '<b>Temperatura baja:</b> casi siempre gana la favorita. Texto seguro, previsible… y repetitivo.';
+      else if (T <= 1.25) m = '<b>Temperatura media:</b> respeta las probabilidades que aprendió. Variado pero coherente.';
+      else m = '<b>Temperatura alta:</b> aplana la distribución y da opciones a palabras raras. Más «creativo»… hasta volverse absurdo.';
+      $('tMsg').innerHTML = m;
+      $('tVal').textContent = fmt(T, 2);
+    }
+
+    function render() {
+      compute();
+      renderText(); renderLevel(); renderBars(); tempMsg();
+    }
+
+    // ---- Muestreo animado ----
+    function wait(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+    function clearHL() { rows.forEach(function (r) { r.classList.remove('hl', 'dim'); }); }
+    async function step(animated) {
+      var choice = NGram.sample(cur.q, Math.random);
+      var slot = cur.top.indexOf(choice);
+      if (animated && T >= 0.025) {
+        var n = 10 + (slot >= 0 ? slot : 9) + 1, delay = 30;
+        for (var k = 0; k < n; k++) {
+          clearHL(); rows[k % 10].classList.add('hl');
+          await wait(delay); delay *= 1.08;
+        }
+      }
+      clearHL();
+      if (slot >= 0) {
+        rows[slot].classList.add('hl');
+        rows.forEach(function (r, i) { if (i !== slot) r.classList.add('dim'); });
+        $('outside').textContent = '';
+      } else {
+        $('outside').innerHTML = 'Ha salido una palabra fuera del top 10: <b>«' + esc(M.words[choice]) + '»</b> (' + pct(cur.q[choice]) + ')';
+      }
+      await wait(animated ? 450 : 130);
+      clearHL();
+      genWords.push(M.words[choice]);
+      newIdx = startWords.length + genWords.length - 1;
+      render();
+    }
+
+    function setBusy(b) {
+      busy = b;
+      $('bNext').disabled = b;
+      $('bReset').disabled = b;
+      $('bGen20').textContent = b ? 'Detener' : 'Generar 20';
+      document.querySelectorAll('#starts .chip, #useOwn').forEach(function (el) { el.disabled = b; });
+    }
+
+    function setStart(text) {
+      var w = NGram.tokenize(text);
+      if (!w.length) return;
+      startWords = w; genWords = []; $('outside').textContent = '';
+      document.querySelectorAll('#starts .chip').forEach(function (c) { c.classList.toggle('on', c.dataset.start === text); });
+      render();
+    }
+
+    function init() {
+      var st = $('starts');
+      STARTS.forEach(function (s) {
+        var b = document.createElement('button'); b.className = 'chip'; b.textContent = s; b.dataset.start = s;
+        b.addEventListener('click', function () { setStart(s); });
+        st.appendChild(b);
+      });
+      st.querySelector('[data-start="' + STARTS[1] + '"]').classList.add('on');
+      $('useOwn').addEventListener('click', function () { setStart($('ownStart').value); });
+      $('ownStart').addEventListener('keydown', function (e) { if (e.key === 'Enter') setStart($('ownStart').value); });
+      $('bNext').addEventListener('click', async function () {
+        if (busy) return; setBusy(true);
+        try { await step(true); } finally { setBusy(false); }
+      });
+      $('bGen20').addEventListener('click', async function () {
+        if (busy) { stop = true; return; }
+        stop = false; setBusy(true);
+        try { for (var i = 0; i < 20 && !stop; i++) { await step(false); await wait(120); } }
+        finally { setBusy(false); }
+      });
+      $('bReset').addEventListener('click', function () { genWords = []; $('outside').textContent = ''; render(); });
+      $('temp').addEventListener('input', function () {
+        T = parseFloat(this.value) || 0;
+        if (cur) { applyT(); renderBars(); }
+        tempMsg();
+      });
+      document.querySelectorAll('input[name="order"]').forEach(function (r) {
+        r.addEventListener('change', function () { order = Number(this.value); render(); });
+      });
+      buildBars();
+      renderSize();
+    }
+
+    // ---- Tamaño: juguete frente a LLM ----
+    function renderSize() {
+      var toy = M.nUni + M.nBi + M.nTri;
+      var items = [
+        { nm: 'Nuestro modelo (n-gramas)', v: toy, toy: true, lbl: fmt(toy) + ' n-gramas' },
+        { nm: 'LLM de 8B (tipo Llama 3.1 8B)', v: 8e9, lbl: '8.000 millones' },
+        { nm: 'LLM de 70B (tipo Llama 3.3 70B)', v: 70e9, lbl: '70.000 millones' },
+        { nm: 'DeepSeek-V3 (671B)', v: 671e9, lbl: '671.000 millones' }
+      ];
+      var maxLog = 12;
+      $('sizeRows').innerHTML = items.map(function (it) {
+        return '<div class="size-row' + (it.toy ? ' toy' : '') + '"><span class="nm">' + it.nm + '</span><div class="tr"><div class="fl" style="width:' +
+          (100 * Math.log10(it.v) / maxLog).toFixed(1) + '%"></div></div><span class="vv">' + it.lbl + '</span></div>';
+      }).join('');
+      var ticks = [[0, '1'], [3, 'mil'], [6, 'millón'], [9, 'mil millones'], [12, 'billón']];
+      $('sizeTicks').innerHTML = ticks.map(function (t) { return '<span style="left:' + (100 * t[0] / maxLog) + '%">' + t[1] + '</span>'; }).join('');
+      var corpusKB = new TextEncoder().encode(corpusText).length / 1024;
+      var ratioP = Math.round(70e9 / toy), ratioD = 15e12 / M.N;
+      $('sizeFacts').innerHTML =
+        '<div><div class="v">' + fmt(M.N) + '</div><div class="k">palabras de entrenamiento (corpus de ' + fmt(corpusKB, 0) + ' KB)</div></div>' +
+        '<div><div class="v">' + fmt(M.V) + '</div><div class="k">palabras distintas · ' + fmt(M.nBi) + ' bigramas · ' + fmt(M.nTri) + ' trigramas</div></div>' +
+        '<div><div class="v">×' + fmt(ratioP / 1e6, 1) + ' millones</div><div class="k">más parámetros tiene un LLM de 70B</div></div>' +
+        '<div><div class="v">×' + fmt(ratioD / 1e9, 0) + ' mil millones</div><div class="k">más texto de entrenamiento (≈ 15 billones de tokens en Llama 3)</div></div>';
+    }
+
+    return { init: init, render: render };
+  })();
+
+  Gen.init();
+  showTab(modoParam === 'siguiente' ? 'siguiente' : 'tokens');
+})();
+</script>
+<a href="index.html" style="position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:9999;background:#29334a;color:#fff;font:bold 14px Arial,Helvetica,sans-serif;padding:8px 14px;border-radius:999px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25)">← Todas las demos</a>
+</body>
+</html>
