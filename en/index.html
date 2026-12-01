@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimization and AI demos</title>
+<style>
+  /* Layout: one reading column; each demo is a row (icon · text · button) separated by rules. */
+  :root {
+    --bg: #f7fafc;
+    --surface: #ffffff;
+    --fg: #29334a;
+    --muted: #4d5f80;
+    --line: #dde4ee;
+    --accent: #ffc600;
+    --on-accent: #202a44;
+    --wind: #0092b0;
+    --ai: #5a51e0;
+    --font: Arial, "Helvetica Neue", Helvetica, sans-serif;
+    --mono: ui-monospace, Consolas, "Courier New", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151c2c; --surface: #1c2539; --fg: #e8edf6; --muted: #a8b6cf; --line: #2c3752;
+      --accent: #ffc600; --on-accent: #202a44; --wind: #3fcbe6; --ai: #9d97ff; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151c2c; --surface: #1c2539; --fg: #e8edf6; --muted: #a8b6cf; --line: #2c3752;
+    --accent: #ffc600; --on-accent: #202a44; --wind: #3fcbe6; --ai: #9d97ff; color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 17px; line-height: 1.5;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding-block: 48px 64px; display: flex; flex-direction: column; gap: 44px; }
+
+  header { display: flex; flex-direction: column; gap: 12px; }
+  .eyebrow { font-size: 13px; font-weight: bold; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 12px; }
+  .eyebrow::before { content: ""; width: 32px; height: 4px; border-radius: 2px; background: var(--accent); }
+  h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.1; margin: 0; text-wrap: balance; }
+  .lead { font-size: 19px; color: var(--muted); margin: 0; max-width: 62ch; }
+
+  section { display: flex; flex-direction: column; }
+  section > h2 { font-size: 14px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; padding-bottom: 10px; border-bottom: 2px solid var(--fg); }
+
+  .demo { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 20px; align-items: center; padding-block: 22px; border-bottom: 1px solid var(--line); }
+  .demo svg { width: 56px; height: 56px; display: block; }
+  .demo h3 { font-size: 21px; margin: 0 0 6px; text-wrap: balance; }
+  .demo p { margin: 0; max-width: 62ch; }
+  .spec { font-family: var(--mono); font-size: 13px; color: var(--muted); margin-top: 8px !important; font-variant-numeric: tabular-nums; }
+  .ico-wind { color: var(--wind); }
+  .ico-ai { color: var(--ai); }
+  .ico-tok { color: var(--fg); }
+
+  .btn { display: inline-block; background: var(--accent); color: var(--on-accent); font-weight: bold; text-decoration: none; padding: 11px 18px; border-radius: 8px; white-space: nowrap; }
+  .btn:hover { filter: brightness(1.05); }
+  .btn:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
+
+  footer { font-size: 14px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+
+  @media (max-width: 600px) {
+    .demo { grid-template-columns: 44px minmax(0, 1fr); }
+    .demo svg { width: 44px; height: 44px; }
+    .demo .btn { grid-column: 2; justify-self: start; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Class demos</div>
+    <h1>Generative design and optimization demos</h1>
+    <p class="lead">Interactive demos from the class on generative design and optimization. They run in your browser with nothing to install. They work best on a laptop.</p>
+  </header>
+
+  <section aria-labelledby="c1">
+    <h2 id="c1">Generative design and optimization</h2>
+
+    <div class="demo">
+      <svg class="ico-wind" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+        <line x1="28" y1="26" x2="28" y2="52"/><line x1="20" y1="52" x2="36" y2="52"/>
+        <line x1="28" y1="22" x2="28" y2="5"/><line x1="28" y1="22" x2="13" y2="31"/><line x1="28" y1="22" x2="43" y2="31"/>
+        <circle cx="28" cy="22" r="3" fill="currentColor"/>
+      </svg>
+      <div>
+        <h3>Simulated wind farm</h3>
+        <p>Place 12 wind turbines to produce as much energy as possible, then compete against a genetic algorithm, a particle swarm and simulated annealing. Next, try a 6-variable parametric grid and pick your own trade-off on the Pareto front between production and cable length.</p>
+        <p class="spec">12 × 5 MW · D = 140 m · Jensen wakes · 12-sector wind rose</p>
+      </div>
+      <a class="btn" href="wind_farm.html">Open the wind farm</a>
+    </div>
+
+    <div class="demo">
+      <svg class="ico-ai" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 34 C 12 18, 20 18, 28 30 S 44 44, 52 22" />
+        <path d="M4 42 C 12 30, 20 24, 28 34 S 44 52, 52 32 L 52 12 C 44 32, 36 22, 28 26 S 12 6, 4 26 Z" fill="currentColor" fill-opacity=".14" stroke="none"/>
+        <circle cx="12" cy="24.5" r="3" fill="currentColor"/><circle cx="28" cy="30" r="3" fill="currentColor"/><circle cx="44" cy="35" r="3" fill="currentColor"/>
+      </svg>
+      <div>
+        <h3>Surrogate models</h3>
+        <p>Step by step: from a few expensive simulations to a model that predicts the cost, shows where it is uncertain and chooses the next simulation. Then, with two variables, evaluate 10,000 designs in milliseconds.</p>
+        <p class="spec">wind turbine foundation · 1 FEM simulation ≈ 4 h · synthetic function</p>
+      </div>
+      <a class="btn" href="surrogate.html">Open the surrogate demo</a>
+    </div>
+  </section>
+
+
+  <footer>
+    <span>Records and settings are stored only in your browser.</span>
+    <span>The numbers in these demos are for teaching: simplified models, not design tools.</span>
+  </footer>
+</div>
+</body>
+</html>

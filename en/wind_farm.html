@@ -1,0 +1,2294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Simulated wind farm</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  --navy:#29334a;--navy2:#384967;--deep:#202a44;--slate:#4d5f80;--soft:#6e80a9;
+  --yellow:#ffc600;--cyan:#00B4D8;--purple:#6C63FF;--orange:#F4A261;--teal:#149c8c;
+  --red:#C81E1E;--green:#2f7d4a;--bg:#F7FAFC;--card:#fff;--line:#dde5ee;
+  font-size:clamp(14px, calc(0.6vw + 7px), 19px);
+  color-scheme:light;
+}
+html,body{margin:0;background:var(--bg);color:var(--navy);font-family:Arial,'Helvetica Neue',Helvetica,sans-serif;line-height:1.35}
+body{overflow-x:hidden}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--purple);outline-offset:2px}
+b,strong{font-weight:bold}
+
+/* ---------- cabecera y pestañas ---------- */
+.topbar{display:flex;align-items:center;gap:.5em 1.1em;flex-wrap:wrap;padding:.45em 1em;background:#fff;border-bottom:1px solid var(--line)}
+.brand{display:flex;flex-direction:column;line-height:1.15;margin-right:.3em}
+.brand b{font-size:1.18em;color:var(--deep)}
+.brand span{font-size:.78em;color:var(--slate)}
+.tabs{display:flex;gap:.25em;flex-wrap:wrap}
+.tab{border:0;background:transparent;font-weight:bold;color:var(--navy2);padding:.48em .7em;border-radius:.55em;cursor:pointer;white-space:nowrap}
+.tab:hover{background:#eef2f7}
+.tab[aria-selected="true"]{background:var(--navy);color:#fff;box-shadow:inset 0 -.25em 0 var(--yellow)}
+.tools{margin-left:auto;display:flex;gap:.6em;align-items:center;flex-wrap:wrap}
+.tools label{font-size:.85em;color:var(--slate);display:flex;align-items:center;gap:.35em}
+body.embed .brand{display:none}
+body.embed .topbar{padding-right:290px}
+
+.lead{margin:.55em 1em 0;padding:.45em .9em;background:#fff;border:1px solid var(--line);border-left:.4em solid var(--yellow);border-radius:.5em;font-size:1.02em}
+
+/* ---------- distribución ---------- */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,34%);gap:1em;padding:.6em 1em .8em;align-items:start}
+.mapcol{min-width:0}
+.mapwrap{display:flex;justify-content:center;position:relative}
+#map{display:block;background:#fff;box-shadow:0 0 0 1px var(--line);border-radius:.6em;touch-action:none}
+.maptools{display:flex;flex-wrap:wrap;align-items:center;gap:.45em 1em;margin-top:.55em;font-size:.92em}
+.maptools .grp{display:flex;align-items:center;gap:.4em;flex-wrap:wrap}
+.maptools .lbl{color:var(--slate);font-weight:bold}
+.maptools input[type=range]{width:8em;accent-color:var(--navy)}
+.heatleg{display:none;align-items:center;gap:.4em;font-size:.85em;color:var(--slate)}
+.heatleg i{display:inline-block;width:7em;height:.8em;border-radius:.2em;border:1px solid var(--line);
+  background:linear-gradient(90deg,rgba(0,180,216,0) 0%,rgba(0,180,216,.3) 20%,rgba(0,180,216,.6) 45%,rgba(0,93,186,.78) 75%,rgba(32,42,68,.9) 100%)}
+.panel{min-width:0;overflow:auto;padding-right:.2em}
+.pane{display:none}
+.pane.on{display:block}
+@media (max-width:1600px){.brand span,.tools .klbl{display:none}}
+@media (max-height:820px){.lead{font-size:.95em;margin-top:.4em;padding:.35em .8em}.topbar{padding-top:.3em;padding-bottom:.3em}}
+@media (max-width:1000px){
+  .layout{grid-template-columns:1fr}
+  body.embed .topbar{padding-right:1em}
+}
+
+/* ---------- componentes ---------- */
+.card{background:#fff;border:1px solid var(--line);border-radius:.8em;padding:.75em .9em;margin-bottom:.75em}
+.card h3{margin:0 0 .45em;font-size:1em;color:var(--deep)}
+.btn{display:inline-flex;align-items:center;gap:.35em;font-weight:bold;padding:.5em .95em;border-radius:.55em;border:2px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer;line-height:1.15;min-height:2.4em}
+.btn:hover{background:#eef2f7}
+.btn.primary{background:var(--yellow);border-color:var(--yellow);color:var(--deep)}
+.btn.primary:hover{background:#ffd23d}
+.btn.small{padding:.3em .6em;min-height:2em;font-size:.9em}
+.btn:disabled{opacity:.45;cursor:default}
+.btn svg{width:1em;height:1em;flex:none}
+.btnrow{display:flex;flex-wrap:wrap;gap:.5em;align-items:center;margin:.6em 0}
+.seg{display:inline-flex;flex-wrap:wrap;border:2px solid var(--line);border-radius:.6em;overflow:hidden;background:#fff}
+.seg button{border:0;background:#fff;padding:.42em .75em;cursor:pointer;font-weight:bold;color:var(--navy2)}
+.seg button+button{border-left:2px solid var(--line)}
+.seg button.on{background:var(--navy);color:#fff}
+.seg.big button{padding:.55em .8em}
+.chk{display:inline-flex;align-items:center;gap:.4em;cursor:pointer}
+.chk input{width:1.15em;height:1.15em;accent-color:var(--navy)}
+
+.score{display:grid;grid-template-columns:1fr 1fr;gap:.6em}
+.score .box{background:#fff;border:1px solid var(--line);border-radius:.8em;padding:.55em .8em}
+.score .box.rec{border-color:var(--yellow);box-shadow:inset 0 0 0 2px var(--yellow)}
+.lbl{font-size:.8em;color:var(--slate);font-weight:bold;text-transform:uppercase;letter-spacing:.03em}
+.num{font-size:2.15em;font-weight:bold;line-height:1.08;font-variant-numeric:tabular-nums;color:var(--deep)}
+.num.mid{font-size:1.7em}
+.unit{font-size:.85em;color:var(--slate)}
+.num.bad{color:var(--red)}
+.flash{animation:flash 1.4s ease-out}
+@keyframes flash{0%{background:var(--yellow)}100%{background:#fff}}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:.5em;margin-top:.6em}
+.kpis div{background:#fff;border:1px solid var(--line);border-radius:.65em;padding:.4em .6em}
+.kpis span{display:block;font-size:.78em;color:var(--slate)}
+.kpis b{font-size:1.25em;font-variant-numeric:tabular-nums}
+.status{margin-top:.6em;padding:.45em .7em;border-radius:.55em;font-weight:bold;font-size:.95em}
+.status.ok{background:#e4f3ea;color:#1d5e36}
+.status.bad{background:#fde4e4;color:#9b1515}
+.note{font-size:.88em;color:var(--slate);margin:.35em 0}
+.msg{background:#fff8dc;border:1px solid #ffe38a;border-radius:.65em;padding:.6em .8em;font-size:.95em;margin:.6em 0}
+
+.rosecard{display:flex;gap:.8em;align-items:center}
+#rose{flex:none;cursor:pointer;touch-action:none}
+.rosetxt{font-size:.9em;color:var(--navy2)}
+
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.6em,1fr));gap:.45em .7em}
+.fields label{display:flex;flex-direction:column;gap:.15em;font-size:.82em;color:var(--slate);font-weight:bold}
+.fields input,.fields select{width:100%;border:2px solid var(--line);border-radius:.45em;padding:.3em .45em;background:#fff;font-size:1.15em;color:var(--navy);font-weight:normal}
+.seedrow{display:flex;gap:.35em;align-items:stretch}
+.seedrow input{min-width:0}
+.algdesc{font-size:.92em;margin:.5em 0 .55em;color:var(--navy2);min-height:2.6em}
+.speed{display:inline-flex;align-items:center;gap:.4em;font-size:.88em;color:var(--slate);font-weight:bold}
+.speed input{width:6.5em;accent-color:var(--navy)}
+.speed span{min-width:4.8em;color:var(--navy)}
+.chartbox{position:relative}
+.chartbox canvas{display:block;width:100%}
+.legend{display:flex;flex-direction:column;gap:.15em;margin-top:.45em;font-size:.86em;max-height:7.2em;overflow:auto}
+.strip{display:flex;flex-wrap:wrap;gap:.2em 1.1em;margin:.5em 0 .2em;font-size:.92em;color:var(--slate)}
+.strip b{color:var(--deep);font-variant-numeric:tabular-nums}
+.legend .it{display:flex;align-items:center;gap:.5em;padding:.18em .35em;border-radius:.4em;cursor:pointer;border:1px solid transparent}
+.legend .it:hover{background:#f1f4f9}
+.legend .it.sel{border-color:var(--navy);background:#f6f8fb}
+.legend .sw{width:1.9em;height:0;border-top:.25em solid;flex:none}
+.legend .sw.dash{border-top-style:dashed}
+.legend .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend .vl{font-weight:bold;font-variant-numeric:tabular-nums}
+.legrow{display:flex;flex-wrap:wrap;gap:.3em .9em;font-size:.84em;margin-top:.4em;color:var(--navy2)}
+.legrow span{display:inline-flex;align-items:center;gap:.3em}
+.legrow i{display:inline-block;width:.75em;height:.75em;border-radius:50%}
+
+/* paramétrico */
+.vars{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.6em;text-align:center}
+.vars .v{border-radius:.8em;padding:.35em .3em;border:2px solid var(--line);background:#fff}
+.vars .v b{display:block;font-size:2.3em;line-height:1;color:var(--slate)}
+.vars .v.hl{border-color:var(--yellow);box-shadow:inset 0 0 0 2px var(--yellow)}
+.vars .v.hl b{color:var(--deep)}
+.vars .vs{font-weight:bold;color:var(--slate)}
+.vars .v span{font-size:.85em;color:var(--slate)}
+.vartitle{text-align:center;font-weight:bold;margin-bottom:.4em;font-size:1.05em}
+.sliders{display:grid;grid-template-columns:1fr 1fr;gap:.35em 1em}
+.sliders label{display:flex;flex-direction:column;font-size:.84em;color:var(--slate);font-weight:bold}
+.sliders .top{display:flex;justify-content:space-between;gap:.4em}
+.sliders output{color:var(--deep);font-variant-numeric:tabular-nums}
+.sliders input{width:100%;accent-color:var(--purple)}
+.cmp{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5em;text-align:center}
+.cmp div{background:#fff;border:1px solid var(--line);border-radius:.65em;padding:.45em .3em}
+.cmp span{display:block;font-size:.78em;color:var(--slate);font-weight:bold}
+.cmp b{font-size:1.45em;font-variant-numeric:tabular-nums}
+.cmp .cost{border-color:var(--yellow);box-shadow:inset 0 0 0 2px var(--yellow)}
+.cmp small{display:block;font-size:.72em;color:var(--slate)}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(32,42,68,.55);display:flex;align-items:flex-start;justify-content:center;padding:2vh 1em;z-index:50;overflow:auto}
+.modal[hidden]{display:none}
+.mbox{background:#fff;border-radius:1em;max-width:62em;width:100%;padding:1.1em 1.4em 1.4em;box-shadow:0 10px 40px rgba(0,0,0,.3);position:relative}
+.mbox h2{margin:.1em 0 .4em;color:var(--deep)}
+.mbox h3{margin:1.1em 0 .35em;color:var(--deep);border-bottom:2px solid var(--yellow);padding-bottom:.15em;display:inline-block}
+.mbox p,.mbox li{font-size:.95em}
+.mbox ul{padding-left:1.2em;margin:.3em 0}
+.mbox .close{position:sticky;top:0;float:right}
+.formula{background:var(--bg);border:1px solid var(--line);border-radius:.6em;padding:.55em .8em;margin:.45em 0;font-family:'Cambria Math','Times New Roman',serif;font-size:1.08em}
+.mtable{border-collapse:collapse;font-size:.88em;margin:.4em 0}
+.mtable td,.mtable th{border:1px solid var(--line);padding:.2em .5em;text-align:center}
+.mtable th{background:var(--bg)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:1.2em}
+@media (max-width:800px){.two{grid-template-columns:1fr}.cmp{grid-template-columns:1fr}.sliders{grid-template-columns:1fr}}
+.toast{position:fixed;left:50%;bottom:1.2em;transform:translateX(-50%) translateY(150%);background:var(--deep);color:#fff;padding:.6em 1.1em;border-radius:.6em;font-weight:bold;box-shadow:0 6px 20px rgba(0,0,0,.25);transition:transform .25s ease;z-index:60;max-width:90vw}
+.toast.on{transform:translateX(-50%) translateY(0)}
+.toast b{color:var(--yellow)}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><b>Simulated wind farm</b><span>Layout optimization · class demo</span></div>
+  <nav class="tabs" role="tablist" aria-label="Modes">
+    <button class="tab" role="tab" data-mode="manual">1 · You are the optimizer</button>
+    <button class="tab" role="tab" data-mode="algoritmos">2 · Algorithms</button>
+    <button class="tab" role="tab" data-mode="parametrico">3 · Parametric</button>
+    <button class="tab" role="tab" data-mode="pareto">4 · Multi-objective</button>
+  </nav>
+  <div class="tools">
+    <label title="Wake expansion constant (Jensen model)"><span class="klbl">Wake</span>
+      <select id="kSel" aria-label="Wake expansion constant">
+        <option value="0.05">k = 0.05 · offshore</option>
+        <option value="0.075">k = 0.075 · onshore</option>
+      </select>
+    </label>
+    <button class="btn small" id="btnInfo">How is it calculated?</button>
+  </div>
+</header>
+<div class="lead" id="lead"></div>
+
+<main class="layout">
+  <section class="mapcol">
+    <div class="mapwrap" id="mapWrap"><canvas id="map" aria-label="Site map with the turbines"></canvas></div>
+    <div class="maptools" id="mapTools">
+      <div class="grp"><span class="lbl">Wakes</span>
+        <div class="seg" id="wakeSeg"><button data-w="none">Hide</button><button data-w="cones">Cones</button><button data-w="heat">Heat map</button></div>
+        <span class="heatleg" id="heatLeg">0% <i></i> ≥ 30% deficit</span>
+      </div>
+      <div class="grp"><span class="lbl">Wind from</span>
+        <input type="range" id="dirRange" min="0" max="350" step="10" aria-label="Wind direction">
+        <b id="dirLbl"></b>
+      </div>
+      <label class="chk"><input type="checkbox" id="chkLoss" checked> Loss per turbine</label>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel">
+    <!-- ============ MODO 1 ============ -->
+    <div class="pane" data-pane="manual">
+      <div class="score">
+        <div class="box"><div class="lbl">Annual energy (AEP)</div><div class="num" id="mAep">—</div><div class="unit">GWh/yr</div></div>
+        <div class="box rec" id="mRecBox"><div class="lbl">Your record</div><div class="num" id="mRec">—</div><div class="unit" id="mRecUnit">GWh/yr (valid designs)</div></div>
+      </div>
+      <div class="kpis">
+        <div><span>Wake losses</span><b id="mLoss">—</b></div>
+        <div><span>Capacity factor</span><b id="mCf">—</b></div>
+        <div><span>Your evaluations</span><b id="mEvals">0</b></div>
+      </div>
+      <div class="status ok" id="mStatus">—</div>
+      <p class="note" id="mDelta"></p>
+      <div class="btnrow">
+        <button class="btn" id="mRandom">Random starting layout</button>
+        <button class="btn primary" id="mSave">Save my best design</button>
+        <button class="btn" id="mLoad">Load my best design</button>
+      </div>
+      <div class="card rosecard">
+        <canvas id="rose" width="200" height="200" aria-label="Wind rose: click to choose the direction"></canvas>
+        <div class="rosetxt">
+          <b>Wind rose</b>: each petal is the frequency of a 30° sector. The wind mostly blows from the <b>WSW</b> (22%), with a secondary peak from the <b>NNE</b> (11%).<br>
+          <span class="note">Click a petal and turn on “Cones” or “Heat map” to see the wakes for that direction.</span>
+        </div>
+      </div>
+      <details class="card">
+        <summary><b>Hints</b></summary>
+        <ul class="note">
+          <li>The wake goes where the wind blows: a turbine “behind” another one (looking from the WSW) loses a lot.</li>
+          <li>Spacing turbines along the prevailing wind direction is worth more than spacing them crosswise.</li>
+          <li>The edges of the site are good spots… but watch out for the protected area.</li>
+          <li>Only valid designs count: spacing ≥ 3D = 420 m and nothing inside the protected area.</li>
+        </ul>
+      </details>
+    </div>
+
+    <!-- ============ MODO 2 ============ -->
+    <div class="pane" data-pane="algoritmos">
+      <div class="seg big" id="algSel" role="group" aria-label="Algorithm">
+        <button data-a="random">Random</button><button data-a="ga">Genetic</button><button data-a="pso">Swarm (PSO)</button><button data-a="sa">Annealing</button>
+      </div>
+      <p class="algdesc" id="algDesc"></p>
+      <div class="fields" id="algFields"></div>
+      <div class="btnrow">
+        <button class="btn primary" id="aRun"></button>
+        <button class="btn" id="aPause"></button>
+        <button class="btn" id="aReset"></button>
+        <label class="speed">Speed <input type="range" min="0" max="4" step="1" class="speedR"><span class="speedL"></span></label>
+      </div>
+      <div class="score">
+        <div class="box"><div class="lbl">Best AEP found</div><div class="num" id="aBest">—</div><div class="unit" id="aBestSub">GWh/yr</div></div>
+        <div class="box rec"><div class="lbl">Vs. your record</div><div class="num mid" id="aVsRec">—</div><div class="unit" id="aRecSub">—</div></div>
+      </div>
+      <div class="strip">
+        <span>Evaluations <b id="aEvals">—</b></span>
+        <span><span id="aGenLbl">Generation</span> <b id="aGen">—</b></span>
+        <span>Wake losses <b id="aLoss">—</b></span>
+        <span>Capacity factor <b id="aCf">—</b></span>
+      </div>
+      <div class="card">
+        <h3>Convergence: best AEP vs. evaluations</h3>
+        <div class="chartbox"><canvas id="conv"></canvas></div>
+        <div class="legend" id="convLeg"></div>
+        <div class="btnrow"><label class="chk"><input type="checkbox" id="chkPop" checked> Show population / swarm</label><button class="btn small" id="aClear">Clear runs</button></div>
+        <p class="note" style="margin:0">Click a run in the list to see its best layout on the map.</p>
+      </div>
+    </div>
+
+    <!-- ============ MODO 3 ============ -->
+    <div class="pane" data-pane="parametrico">
+      <div class="card">
+        <div class="vartitle">Design variables</div>
+        <div class="vars">
+          <div class="v"><b>24</b><span>free layout<br>(x, y of 12 turbines)</span></div>
+          <div class="vs">vs.</div>
+          <div class="v hl"><b>6</b><span>parametric grid<br>(r₁, r₂, θ₁, θ₂, x₀, y₀)</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="sliders" id="pSliders"></div>
+        <p class="note">The turbines go to the 12 valid nodes closest to the origin (the yellow diamond, which you can also drag). Nodes outside the site or inside the protected area are dropped automatically.</p>
+      </div>
+      <div class="score">
+        <div class="box"><div class="lbl">AEP of this grid</div><div class="num" id="pAep">—</div><div class="unit" id="pSub">GWh/yr</div></div>
+        <div class="box"><div class="lbl">Wake losses</div><div class="num mid" id="pLoss">—</div><div class="unit" id="pCf">—</div></div>
+      </div>
+      <div class="status ok" id="pStatus">—</div>
+      <div class="btnrow">
+        <label class="speed">Algorithm
+          <select id="pAlg"><option value="ga">Genetic</option><option value="pso">PSO</option><option value="sa">Annealing</option><option value="random">Random</option></select>
+        </label>
+        <button class="btn primary" id="pRun">Optimize the grid</button>
+        <button class="btn" id="pPause"></button>
+        <label class="speed">Speed <input type="range" min="0" max="4" step="1" class="speedR"><span class="speedL"></span></label>
+      </div>
+      <p class="note">Uses the parameters and seed set in the “Algorithms” tab.</p>
+      <div class="card">
+        <h3>Cost of alignment</h3>
+        <div class="cmp">
+          <div><span>Best free layout</span><b id="cFree">—</b><small id="cFreeSrc">—</small></div>
+          <div><span>Best grid</span><b id="cPar">—</b><small id="cParSrc">—</small></div>
+          <div class="cost"><span>Cost of aligning</span><b id="cCost">—</b><small>ΔAEP vs. free layout</small></div>
+        </div>
+        <div class="btnrow" id="refRow"><button class="btn small" id="pRef">Compute free-layout reference (quick GA)</button></div>
+        <div class="chartbox" style="margin-top:.5em"><canvas id="convP"></canvas></div>
+        <div class="legend" id="convPLeg"></div>
+      </div>
+      <div class="msg"><b>Key idea:</b> parametrizing shrinks the search space (6 variables instead of 24) and builds the constraints in naturally: layouts come out aligned and forbidden nodes are dropped automatically. The price is giving up a small share of the energy.</div>
+    </div>
+
+    <!-- ============ MODO 4 ============ -->
+    <div class="pane" data-pane="pareto">
+      <div class="card">
+        <h3>Energy vs. cable: each point is an evaluated design</h3>
+        <div class="chartbox"><canvas id="pareto" aria-label="Chart of AEP vs. cable length"></canvas></div>
+        <div class="legrow" id="parLeg"></div>
+        <p class="note" id="parStats"></p>
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" id="moRun">Run NSGA-II</button>
+        <button class="btn" id="moPause"></button>
+        <label class="speed">Speed <input type="range" min="0" max="4" step="1" class="speedR"><span class="speedL"></span></label>
+      </div>
+      <div class="fields" style="margin-bottom:.6em">
+        <label>Population<input type="number" id="moPop" min="10" max="200" step="2" value="40"></label>
+        <label>Generations<input type="number" id="moGens" min="2" max="300" step="1" value="60"></label>
+        <label>Seed<input type="number" id="moSeed" min="1" max="99999" step="1" value="1"></label>
+      </div>
+      <div class="card">
+        <h3>Selected design</h3>
+        <div class="kpis" style="margin-top:0">
+          <div><span>AEP (GWh/yr)</span><b id="sAep">—</b></div>
+          <div><span>Cable length</span><b id="sCab">—</b></div>
+          <div><span>Losses</span><b id="sLoss">—</b></div>
+        </div>
+        <p class="note" id="sSrc">Click a point on the chart to see that layout on the map.</p>
+        <div class="btnrow"><button class="btn small" id="sToManual">Send to manual mode</button><button class="btn small" id="moClear">Clear history</button></div>
+      </div>
+      <div class="msg"><b>There is no single “optimum”.</b> No design on the front beats another on everything: more energy costs more cable. Choosing the trade-off is a decision for the engineer or the manager (energy price, cable cost, risk…).</div>
+    </div>
+  </aside>
+</main>
+
+<div class="modal" id="info" role="dialog" aria-modal="true" aria-labelledby="infoT" hidden>
+  <div class="mbox">
+    <button class="btn small close" id="infoClose">Close</button>
+    <h2 id="infoT">How is it calculated?</h2>
+    <p>A deliberately simple model, built for teaching, but with the right physics for a first-pass energy yield calculation. Everything is computed in your browser.</p>
+
+    <h3>1. Site and constraints</h3>
+    <ul>
+      <li>A <b>4.0 × 2.5 km</b> rectangle (10 km²) with a <b>protected area</b> of almost 1 km² in the north (a Special Protection Area for birds, SPA). No turbine may be placed inside it.</li>
+      <li><b>12 turbines</b> with a minimum spacing of <b>3D = 420 m</b> between any pair.</li>
+      <li>Fixed substation on the southern edge (x = 2.0 km), used only to measure cable length in multi-objective mode.</li>
+    </ul>
+
+    <h3>2. Generic 5 MW turbine</h3>
+    <div class="two">
+      <div>
+        <ul>
+          <li>Rotor <b>D = 140 m</b> (R = 70 m), hub at 110 m; all turbines at the same height (plan-view calculation).</li>
+          <li>Power curve tabulated every 1 m/s: <b>cut-in 3 m/s</b>, <b>rated 5 MW at ~12 m/s</b>, <b>cut-out 25 m/s</b>. Linear interpolation between points.</li>
+          <li>Thrust coefficient: <b>C<sub>t</sub> = 0.80</b> up to 10 m/s, 0.75 at 11 m/s and C<sub>t</sub> = 0.75·(11/v)³ above that (pitch control reduces thrust).</li>
+          <li id="infoAep1"></li>
+        </ul>
+      </div>
+      <div><canvas id="curves" aria-label="Power and thrust curves"></canvas></div>
+    </div>
+
+    <h3>3. Wind</h3>
+    <ul>
+      <li>Wind rose with <b>12 sectors</b> of 30°. Prevailing wind from the <b>WSW (240°, 22%)</b>, secondary from the <b>NNE (30°, 11%)</b>.</li>
+      <li><b>Weibull distribution per sector</b> with k = 2 and A between 6.5 and 10.5 m/s (weighted mean A ≈ 9.1 m/s; mean speed ≈ 8.1 m/s).</li>
+      <li>Speeds discretized <b>in 1 m/s steps</b> (from 3 to 25 m/s; bin v covers [v − 0.5, v + 0.5)). Each sector is split into 3 directions (every 10°) so that wakes don't “slip through” between sectors: 36 directions × 23 speeds.</li>
+    </ul>
+    <div style="overflow-x:auto"><table class="mtable" id="roseTable"></table></div>
+
+    <h3>4. Wakes: Jensen (Park) model</h3>
+    <p>The wake is a cylinder with a uniform deficit (“top-hat”) that widens linearly: R<sub>w</sub> = R + k·x. The deficit that turbine <i>i</i> causes at turbine <i>j</i>:</p>
+    <div class="formula">δ<sub>ij</sub> = (1 − √(1 − C<sub>t</sub>)) · (R / (R + k·x<sub>ij</sub>))² · A<sub>overlap</sub> / A<sub>rotor</sub></div>
+    <ul>
+      <li>x<sub>ij</sub>: distance along the wind direction (only if j is downstream). A<sub>overlap</sub>: area where the wake circle and the rotor disk intersect, given the lateral offset (two-circle intersection formula; same hub height).</li>
+      <li>Multiple wakes are combined as a <b>root sum of squares</b>: δ<sub>j</sub> = √(Σ<sub>i</sub> δ<sub>ij</sub>²), and the speed at the turbine is u<sub>j</sub> = U<sub>∞</sub>·(1 − δ<sub>j</sub>).</li>
+      <li><b>k = 0.05</b> (offshore, default) or <b>k = 0.075</b> (onshore: more turbulence, so the wake recovers sooner). Change it at the top right.</li>
+      <li>C<sub>t</sub> is evaluated at the free-stream speed of each bin (a common simplification in quick calculations).</li>
+      <li>The “heat map” shows the deficit that a rotor placed at each point would see, for the chosen direction and C<sub>t</sub> = 0.8.</li>
+    </ul>
+
+    <h3>5. Energy production and losses</h3>
+    <div class="formula">AEP = 8760 h · Σ<sub>directions</sub> Σ<sub>speeds</sub> f(dir, v) · Σ<sub>turbines</sub> P(u<sub>j</sub>) &nbsp;&nbsp;[GWh/yr]</div>
+    <ul>
+      <li><b>Wake losses</b> = 1 − AEP / (12 · AEP of an isolated turbine).</li>
+      <li><b>Capacity factor</b> = AEP / (12 · 5 MW · 8760 h).</li>
+      <li>One <b>evaluation</b> = one full AEP calculation (36 directions × 66 turbine pairs): a few tenths of a millisecond.</li>
+    </ul>
+
+    <h3>6. Optimization</h3>
+    <ul>
+      <li><b>Variables</b>: 24 coordinates (x, y) in free mode; 6 grid parameters in parametric mode (r₁, r₂ in rotor diameters, θ₁ = row orientation measured from the E-W axis, θ₂ = angle between rows and columns, and the origin x₀, y₀).</li>
+      <li><b>Constraints as penalties</b>: fitness = AEP − (2 GWh + 0.02 GWh per meter of violation) if the design is not valid. The violation adds up the meters missing to reach 3D plus the penetration into the protected area.</li>
+      <li>The initial random designs are always valid (turbines are placed one at a time, rejecting forbidden positions).</li>
+      <li><b>Random search</b>: samples valid layouts and keeps the best one. <b>Genetic algorithm</b>: tournament of 3, SBX (η = 10) or BLX-α (α = 0.5) crossover with probability 0.9, Gaussian mutation (each turbine with probability 2/12) and elitism of 2. <b>PSO</b>: v ← w·v + c₁·r₁·(p<sub>best</sub> − x) + c₂·r₂·(g<sub>best</sub> − x), with a velocity limit. <b>Simulated annealing</b>: moves one turbine with a Gaussian jump and accepts worse designs with probability e<sup>ΔAEP/T</sup>, with T ← α·T.</li>
+      <li><b>Seed</b>: the pseudo-random generator is reproducible. Same seed and same parameters → same result.</li>
+    </ul>
+
+    <h3>7. Multi-objective</h3>
+    <ul>
+      <li><b>Cable length</b> = minimum spanning tree (Prim's algorithm) connecting the 12 turbines and the substation with straight lines, with no capacity limit per circuit.</li>
+      <li>Every valid design evaluated in any mode is stored. The <b>Pareto front</b> is the set of non-dominated designs: no other design has both more AEP and less cable.</li>
+      <li><b>Simplified NSGA-II</b>: non-dominated sorting into fronts plus crowding distance, SBX crossover and Gaussian mutation; a valid design always beats an invalid one.</li>
+    </ul>
+
+    <h3>8. What this model leaves out</h3>
+    <p class="note">Added turbulence and loads, blockage, vertical profile and wind shear, more modern wake models (Gaussian, far-field), variation of C<sub>t</sub> with the effective speed, atmospheric stability, availability and electrical losses, bathymetry and foundations, real cable capacity and routing, and costs. The figures are for comparing designs with each other, not for a real energy yield assessment.</p>
+
+    <h3>References</h3>
+    <ul class="note">
+      <li>N. O. Jensen (1983). <i>A note on wind generator interaction</i>. Risø-M-2411.</li>
+      <li>I. Katić, J. Højstrup, N. O. Jensen (1986). <i>A simple model for cluster efficiency</i>. EWEC.</li>
+      <li>K. Deb et al. (2002). <i>A fast and elitist multiobjective genetic algorithm: NSGA-II</i>. IEEE Trans. Evol. Comput.</li>
+      <li>Malisani, P., Bartement, T. and Bozonnet, P. (2025). <i>Offshore wind farm layout optimization with alignment constraints</i>. Wind Energy Science, 10, 1611–1623. doi:10.5194/wes-10-1611-2025 (inspiration for mode 3).</li>
+    </ul>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/*CORE-BEGIN*/
+/* =====================================================================
+   NÚCLEO DE CÁLCULO (sin DOM): emplazamiento, turbina, viento, estelas,
+   AEP, restricciones, cable y algoritmos. Se puede extraer y probar con node.
+   Coordenadas en metros: x hacia el Este, y hacia el Norte.
+   ===================================================================== */
+const SITE_W = 4000, SITE_H = 2500;
+// Zona protegida (ZEPA): polígono en el norte del emplazamiento
+const ZONE = [[1450, 2500], [2350, 2500], [2500, 1950], [2150, 1380], [1650, 1450], [1400, 1950]];
+const SUBST = [2000, 0];                 // subestación (conexión a tierra), borde sur
+const N_T = 12;                          // número de aerogeneradores
+const D_ROT = 140, R_ROT = 70;           // diámetro y radio del rotor (m)
+const P_RATED = 5000;                    // potencia nominal (kW)
+const D_MIN = 3 * D_ROT;                 // separación mínima (m)
+// Curva de potencia (kW) en v = 0..25 m/s (índice = velocidad). Arranque 3, nominal ~12, parada 25.
+const P_TABLE = [0, 0, 0, 80, 250, 520, 900, 1420, 2080, 2900, 3800, 4550, 4950,
+  5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000];
+function ctOf(v) {                       // coeficiente de empuje
+  if (v < 3 || v > 25) return 0;
+  if (v <= 10) return 0.80;
+  if (v <= 11) return 0.75;
+  return 0.75 * Math.pow(11 / v, 3);     // decrece por encima de la nominal (control de paso)
+}
+// Rosa de vientos: 12 sectores, dirección DE DONDE VIENE el viento (0 = N, 90 = E)
+const SECTORS = [
+  { dir: 0,   name: 'N',   f: 0.06, A: 8.5 },
+  { dir: 30,  name: 'NNE', f: 0.11, A: 9.5 },
+  { dir: 60,  name: 'ENE', f: 0.07, A: 8.5 },
+  { dir: 90,  name: 'E',   f: 0.04, A: 7.0 },
+  { dir: 120, name: 'ESE', f: 0.03, A: 6.5 },
+  { dir: 150, name: 'SSE', f: 0.04, A: 7.0 },
+  { dir: 180, name: 'S',   f: 0.06, A: 8.0 },
+  { dir: 210, name: 'SSW', f: 0.10, A: 9.5 },
+  { dir: 240, name: 'WSW', f: 0.22, A: 10.5 },
+  { dir: 270, name: 'W',   f: 0.13, A: 10.0 },
+  { dir: 300, name: 'WNW', f: 0.08, A: 9.0 },
+  { dir: 330, name: 'NNW', f: 0.06, A: 8.0 },
+];
+const WEIBULL_K = 2.0;
+const N_SUB = 3, SUB_STEP = 10;          // cada sector de 30° se integra con 3 direcciones (cada 10°)
+let K_WAKE = 0.05;                       // constante de expansión de la estela (0,05 offshore / 0,075 onshore)
+const PEN0 = 2.0, PEN1 = 0.02;           // penalización: 2 GWh por diseño no válido + 0,02 GWh por metro de violación
+const TO_GWH = 8760 / 1e6;               // kW·h/año -> GWh/yr
+
+// ---- Precálculo de la discretización del viento ----
+const V_BINS = []; for (let v = 3; v <= 25; v++) V_BINS.push(v);
+const NV = V_BINS.length;
+const CCOEF = new Float64Array(NV);      // 1 - sqrt(1 - Ct(v))
+for (let b = 0; b < NV; b++) CCOEF[b] = 1 - Math.sqrt(1 - ctOf(V_BINS[b]));
+const ND = SECTORS.length * N_SUB;
+const DIR_DEG = new Float64Array(ND), TX = new Float64Array(ND), TY = new Float64Array(ND);
+const FREQ = new Float64Array(ND * NV), PFREE = new Float64Array(ND);
+function weibCdf(u, A, k) { return u <= 0 ? 0 : 1 - Math.exp(-Math.pow(u / A, k)); }
+function weibBin(v, A, k) { return weibCdf(v + 0.5, A, k) - weibCdf(v - 0.5, A, k); }
+(function precompute() {
+  for (let s = 0; s < SECTORS.length; s++) {
+    for (let j = 0; j < N_SUB; j++) {
+      const d = s * N_SUB + j;
+      const deg = SECTORS[s].dir + (j - (N_SUB - 1) / 2) * SUB_STEP;
+      DIR_DEG[d] = deg;
+      const th = deg * Math.PI / 180;
+      TX[d] = -Math.sin(th); TY[d] = -Math.cos(th);   // vector hacia donde VA el viento
+      let pf = 0;
+      for (let b = 0; b < NV; b++) {
+        const v = V_BINS[b];
+        const p = SECTORS[s].f / N_SUB * weibBin(v, SECTORS[s].A, WEIBULL_K);
+        FREQ[d * NV + b] = p; pf += p * P_TABLE[v];
+      }
+      PFREE[d] = pf;
+    }
+  }
+})();
+let AEP_1 = 0; for (let d = 0; d < ND; d++) AEP_1 += PFREE[d] * TO_GWH;   // turbina aislada (GWh/yr)
+
+function powerAt(u) {                    // interpolación lineal de la curva de potencia (kW)
+  if (u < 3) return 0;
+  if (u >= 25) return u > 25 ? 0 : P_TABLE[25];
+  const i = u | 0;
+  return P_TABLE[i] + (u - i) * (P_TABLE[i + 1] - P_TABLE[i]);
+}
+// Fracción del área del rotor (radio R) dentro de la estela (radio Rw >= R) con desplazamiento lateral r
+function overlapFrac(Rw, R, r) {
+  if (r >= Rw + R) return 0;
+  if (r <= Rw - R) return 1;
+  const r2 = r * r, Rw2 = Rw * Rw, R2 = R * R;
+  let c1 = (r2 + Rw2 - R2) / (2 * r * Rw), c2 = (r2 + R2 - Rw2) / (2 * r * R);
+  c1 = c1 > 1 ? 1 : (c1 < -1 ? -1 : c1); c2 = c2 > 1 ? 1 : (c2 < -1 ? -1 : c2);
+  const a1 = Math.acos(c1), a2 = Math.acos(c2);
+  const t = (-r + Rw + R) * (r + Rw - R) * (r - Rw + R) * (r + Rw + R);
+  const tri = 0.5 * Math.sqrt(t > 0 ? t : 0);
+  return (Rw2 * a1 + R2 * a2 - tri) / (Math.PI * R2);
+}
+// Factor geométrico de Jensen: (R/(R+kx))^2 · solape. El déficit es (1-sqrt(1-Ct)) · geom.
+function jensenGeom(x, lat) {
+  if (x <= 0) return 0;
+  const Rw = R_ROT + K_WAKE * x;
+  if (lat >= Rw + R_ROT) return 0;
+  const q = R_ROT / Rw;
+  return q * q * overlapFrac(Rw, R_ROT, lat);
+}
+
+const _S = new Float64Array(256);
+// AEP del parque (GWh/yr). perT (opcional) recibe la energía de cada turbina (GWh/yr).
+function aepGWh(X, Y, n, perT) {
+  let tot = 0;
+  if (perT) for (let j = 0; j < n; j++) perT[j] = 0;
+  const R = R_ROT, k = K_WAKE;
+  for (let d = 0; d < ND; d++) {
+    const tx = TX[d], ty = TY[d];
+    for (let j = 0; j < n; j++) _S[j] = 0;
+    for (let i = 0; i < n; i++) {
+      const xi = X[i], yi = Y[i];
+      for (let j = i + 1; j < n; j++) {
+        const dx = X[j] - xi, dy = Y[j] - yi;
+        let a = dx * tx + dy * ty;                 // distancia en la dirección del viento (de i a j)
+        let lat = dx * ty - dy * tx; if (lat < 0) lat = -lat;
+        let down;
+        if (a > 0) down = j; else if (a < 0) { down = i; a = -a; } else continue;
+        const Rw = R + k * a;
+        if (lat >= Rw + R) continue;
+        const q = R / Rw;
+        const g = q * q * overlapFrac(Rw, R, lat);
+        _S[down] += g * g;                         // superposición cuadrática (RSS)
+      }
+    }
+    const base = d * NV;
+    for (let j = 0; j < n; j++) {
+      let e;
+      if (_S[j] === 0) e = PFREE[d];
+      else {
+        const G = Math.sqrt(_S[j]); e = 0;
+        for (let b = 0; b < NV; b++) {
+          const u = V_BINS[b] * (1 - CCOEF[b] * G);
+          if (u < 3) continue;
+          e += FREQ[base + b] * powerAt(u);
+        }
+      }
+      tot += e; if (perT) perT[j] += e * TO_GWH;
+    }
+  }
+  return tot * TO_GWH;
+}
+// Velocidad efectiva relativa (u/U) en cada turbina para UNA dirección y velocidad libre U (pruebas)
+function effSpeeds(X, Y, n, dirDeg, U) {
+  const th = dirDeg * Math.PI / 180, tx = -Math.sin(th), ty = -Math.cos(th);
+  const c = 1 - Math.sqrt(1 - ctOf(U));
+  const out = new Float64Array(n);
+  for (let j = 0; j < n; j++) {
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      if (i === j) continue;
+      const dx = X[j] - X[i], dy = Y[j] - Y[i];
+      const a = dx * tx + dy * ty, lat = Math.abs(dx * ty - dy * tx);
+      const g = jensenGeom(a, lat); s += g * g;
+    }
+    out[j] = 1 - c * Math.sqrt(s);
+  }
+  return out;
+}
+// Déficit (fracción) que vería un rotor virtual en (px,py) para la dirección dada, con Ct = 0,8
+const C_REF = 1 - Math.sqrt(1 - 0.8);
+function deficitAt(px, py, X, Y, n, tx, ty) {
+  let s = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = px - X[i], dy = py - Y[i];
+    const a = dx * tx + dy * ty;
+    if (a <= 0) continue;
+    const lat = Math.abs(dx * ty - dy * tx);
+    const g = jensenGeom(a, lat); s += g * g;
+  }
+  return C_REF * Math.sqrt(s);
+}
+
+// ---- Restricciones ----
+function inZone(x, y) {
+  let inside = false;
+  for (let i = 0, j = ZONE.length - 1; i < ZONE.length; j = i++) {
+    const xi = ZONE[i][0], yi = ZONE[i][1], xj = ZONE[j][0], yj = ZONE[j][1];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+function distToZoneEdge(x, y) {
+  let best = Infinity;
+  for (let i = 0, j = ZONE.length - 1; i < ZONE.length; j = i++) {
+    const ax = ZONE[j][0], ay = ZONE[j][1], bx = ZONE[i][0], by = ZONE[i][1];
+    const vx = bx - ax, vy = by - ay;
+    let t = ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy);
+    t = t < 0 ? 0 : (t > 1 ? 1 : t);
+    const dx = ax + t * vx - x, dy = ay + t * vy - y;
+    const d = Math.sqrt(dx * dx + dy * dy); if (d < best) best = d;
+  }
+  return best;
+}
+let VIOL_COUNT = 0;
+// Suma de violaciones en metros (VIOL_COUNT = nº de restricciones incumplidas)
+function violation(X, Y, n) {
+  let v = 0, c = 0;
+  for (let i = 0; i < n; i++) {
+    const x = X[i], y = Y[i];
+    let o = 0;
+    if (x < 0) o -= x; else if (x > SITE_W) o += x - SITE_W;
+    if (y < 0) o -= y; else if (y > SITE_H) o += y - SITE_H;
+    if (o > 0) { v += o; c++; }
+    if (inZone(x, y)) { v += distToZoneEdge(x, y) + 1; c++; }
+    for (let j = i + 1; j < n; j++) {
+      const dx = X[j] - x, dy = Y[j] - y, d2 = dx * dx + dy * dy;
+      if (d2 < D_MIN * D_MIN) { v += D_MIN - Math.sqrt(d2); c++; }
+    }
+  }
+  VIOL_COUNT = c;
+  return v;
+}
+// Detalle de violaciones para pintar (por turbina y por pareja)
+function violationDetail(X, Y, n) {
+  const bad = new Uint8Array(n), pairs = [], zone = [], out = [];
+  for (let i = 0; i < n; i++) {
+    if (X[i] < -0.5 || X[i] > SITE_W + 0.5 || Y[i] < -0.5 || Y[i] > SITE_H + 0.5) { bad[i] = 1; out.push(i); }
+    if (inZone(X[i], Y[i])) { bad[i] = 1; zone.push(i); }
+    for (let j = i + 1; j < n; j++) {
+      if (Math.hypot(X[j] - X[i], Y[j] - Y[i]) < D_MIN - 1e-6) { bad[i] = bad[j] = 1; pairs.push([i, j]); }
+    }
+  }
+  return { bad, pairs, zone, out, count: pairs.length + zone.length + out.length };
+}
+
+// ---- Cable interno: árbol de expansión mínima (Prim) desde la subestación ----
+const _inT = new Uint8Array(257), _best = new Float64Array(257), _par = new Int32Array(257);
+function cableMST(X, Y, n, edges) {
+  const N = n + 1;                        // nodo n = subestación
+  const px = (i) => i === n ? SUBST[0] : X[i], py = (i) => i === n ? SUBST[1] : Y[i];
+  for (let i = 0; i < N; i++) { _inT[i] = 0; _best[i] = Infinity; _par[i] = -1; }
+  _best[n] = 0; let total = 0;
+  for (let it = 0; it < N; it++) {
+    let u = -1, bu = Infinity;
+    for (let i = 0; i < N; i++) if (!_inT[i] && _best[i] < bu) { bu = _best[i]; u = i; }
+    _inT[u] = 1; total += bu;
+    if (edges && _par[u] >= 0) edges.push([u, _par[u]]);
+    const ux = px(u), uy = py(u);
+    for (let w = 0; w < N; w++) {
+      if (_inT[w]) continue;
+      const d = Math.hypot(px(w) - ux, py(w) - uy);
+      if (d < _best[w]) { _best[w] = d; _par[w] = u; }
+    }
+  }
+  return total;                           // metros
+}
+
+// ---- Números aleatorios reproducibles ----
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function gauss(rng) { let u = 0; while (u === 0) u = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng()); }
+
+// Layout aleatorio VÁLIDO (adición secuencial con rechazo)
+function randomFeasible(rng, X, Y, n) {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    let ok = true;
+    for (let i = 0; i < n && ok; i++) {
+      let placed = false;
+      for (let t = 0; t < 3000 && !placed; t++) {
+        const x = rng() * SITE_W, y = rng() * SITE_H;
+        if (inZone(x, y)) continue;
+        let good = true;
+        for (let j = 0; j < i; j++) { const dx = X[j] - x, dy = Y[j] - y; if (dx * dx + dy * dy < D_MIN * D_MIN) { good = false; break; } }
+        if (good) { X[i] = x; Y[i] = y; placed = true; }
+      }
+      if (!placed) ok = false;
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+// ---- Problemas de optimización ----
+// Libre: 24 variables (x1, y1, ..., x12, y12)
+const FREE = {
+  id: 'free', dim: 2 * N_T, group: 2,
+  lb: Array.from({ length: 2 * N_T }, () => 0),
+  ub: Array.from({ length: 2 * N_T }, (_, i) => i % 2 ? SITE_H : SITE_W),
+  decode(x, out) { for (let i = 0; i < N_T; i++) { out.X[i] = x[2 * i]; out.Y[i] = x[2 * i + 1]; } out.n = N_T; return out; },
+  random(rng) {
+    const X = new Float64Array(N_T), Y = new Float64Array(N_T);
+    randomFeasible(rng, X, Y, N_T);
+    const x = new Float64Array(2 * N_T);
+    for (let i = 0; i < N_T; i++) { x[2 * i] = X[i]; x[2 * i + 1] = Y[i]; }
+    return x;
+  },
+  neighbor(x, rng, sf) {                  // mueve UNA turbina con perturbación gaussiana
+    const y = Float64Array.from(x), i = (rng() * N_T) | 0;
+    y[2 * i] = clamp(y[2 * i] + gauss(rng) * sf * SITE_W, 0, SITE_W);
+    y[2 * i + 1] = clamp(y[2 * i + 1] + gauss(rng) * sf * SITE_H, 0, SITE_H);
+    return y;
+  },
+};
+
+// Paramétrico: malla de paralelogramos con 6 parámetros [r1 (D), r2 (D), θ1 (°), θ2 (°), x0 (m), y0 (m)]
+// Nodos = O + a·v1 + b·v2 ; se toman los 12 nodos válidos (dentro del emplazamiento y fuera de la zona) más cercanos a O.
+const PARAM_LB = [3, 3, 0, 30, 0, 0], PARAM_UB = [12, 12, 180, 150, SITE_W, SITE_H];
+const _cand = { x: new Float64Array(4000), y: new Float64Array(4000), d: new Float64Array(4000) };
+function latticeVectors(p) {
+  const r1 = p[0] * D_ROT, r2 = p[1] * D_ROT;
+  const t1 = p[2] * Math.PI / 180, t2 = (p[2] + p[3]) * Math.PI / 180;
+  return { ax: r1 * Math.cos(t1), ay: r1 * Math.sin(t1), bx: r2 * Math.cos(t2), by: r2 * Math.sin(t2), ox: p[4], oy: p[5] };
+}
+function latticeRange(L) {
+  const det = L.ax * L.by - L.ay * L.bx;
+  let amin = Infinity, amax = -Infinity, bmin = Infinity, bmax = -Infinity;
+  const corners = [[0, 0], [SITE_W, 0], [0, SITE_H], [SITE_W, SITE_H]];
+  for (const c of corners) {
+    const dx = c[0] - L.ox, dy = c[1] - L.oy;
+    const a = (dx * L.by - dy * L.bx) / det, b = (L.ax * dy - L.ay * dx) / det;
+    if (a < amin) amin = a; if (a > amax) amax = a; if (b < bmin) bmin = b; if (b > bmax) bmax = b;
+  }
+  return [Math.floor(amin), Math.ceil(amax), Math.floor(bmin), Math.ceil(bmax)];
+}
+function latticeNodes(p, all) {           // devuelve nº de nodos válidos (en _cand); 'all' recibe la lista para dibujar
+  const L = latticeVectors(p), rg = latticeRange(L);
+  let m = 0;
+  for (let a = rg[0]; a <= rg[1]; a++) {
+    for (let b = rg[2]; b <= rg[3]; b++) {
+      const x = L.ox + a * L.ax + b * L.bx, y = L.oy + a * L.ay + b * L.by;
+      if (x < -1e-6 || x > SITE_W + 1e-6 || y < -1e-6 || y > SITE_H + 1e-6) continue;
+      if (inZone(x, y)) continue;
+      if (m < 4000) { _cand.x[m] = x; _cand.y[m] = y; _cand.d[m] = (x - L.ox) * (x - L.ox) + (y - L.oy) * (y - L.oy); m++; }
+      if (all) all.push([x, y]);
+    }
+  }
+  return m;
+}
+const PARAM = {
+  id: 'param', dim: 6, group: 1, lb: PARAM_LB, ub: PARAM_UB,
+  decode(p, out) {
+    const m = latticeNodes(p, null);
+    const n = Math.min(N_T, m);
+    const idx = [];                       // selección de los n candidatos más cercanos a O
+    for (let i = 0; i < m; i++) {
+      const d = _cand.d[i];
+      if (idx.length < n) { idx.push(i); idx.sort((u, v) => _cand.d[u] - _cand.d[v]); }
+      else if (d < _cand.d[idx[n - 1]]) { idx[n - 1] = i; idx.sort((u, v) => _cand.d[u] - _cand.d[v]); }
+    }
+    for (let i = 0; i < n; i++) { out.X[i] = _cand.x[idx[i]]; out.Y[i] = _cand.y[idx[i]]; }
+    out.n = n; return out;
+  },
+  random(rng) { return Float64Array.from(PARAM_LB, (l, i) => l + rng() * (PARAM_UB[i] - l)); },
+  neighbor(x, rng, sf) {
+    const y = Float64Array.from(x), i = (rng() * 6) | 0;
+    y[i] = clamp(y[i] + gauss(rng) * sf * (PARAM_UB[i] - PARAM_LB[i]), PARAM_LB[i], PARAM_UB[i]);
+    return y;
+  },
+};
+
+// Evaluación penalizada común. res = {aep, F, feasible, viol, nviol, n}
+const _TMP = { X: new Float64Array(64), Y: new Float64Array(64), n: 0 };
+function evaluate(prob, x, res) {
+  prob.decode(x, _TMP);
+  const n = _TMP.n;
+  const a = aepGWh(_TMP.X, _TMP.Y, n);
+  const v = violation(_TMP.X, _TMP.Y, n), c = VIOL_COUNT;
+  const missing = N_T - n;
+  res.aep = a; res.n = n; res.viol = v; res.nviol = c + missing;
+  res.feasible = c === 0 && missing === 0;
+  res.F = a - (c > 0 ? PEN0 + PEN1 * v : 0) - missing * PEN0;
+  return res;
+}
+
+// ---- Algoritmos (generadores: ceden el control tras cada evaluación) ----
+// ctx.evalX(x) -> aptitud penalizada (a maximizar). ctx.pop / ctx.cur reciben lo que se dibuja.
+function* algRandom(ctx, prob, prm, rng) {
+  for (let k = 0; k < prm.evals; k++) { const x = prob.random(rng); ctx.cur = x; ctx.evalX(x); yield; }
+}
+function sbx(a, b, c1, c2, lb, ub, rng) {
+  const eta = 10;
+  for (let i = 0; i < a.length; i++) {
+    if (rng() < 0.5) continue;
+    const u = rng();
+    const beta = u <= 0.5 ? Math.pow(2 * u, 1 / (eta + 1)) : Math.pow(1 / (2 * (1 - u)), 1 / (eta + 1));
+    c1[i] = clamp(0.5 * ((1 + beta) * a[i] + (1 - beta) * b[i]), lb[i], ub[i]);
+    c2[i] = clamp(0.5 * ((1 - beta) * a[i] + (1 + beta) * b[i]), lb[i], ub[i]);
+  }
+}
+function blx(a, b, c1, c2, lb, ub, rng) {
+  const al = 0.5;
+  for (let i = 0; i < a.length; i++) {
+    const lo = Math.min(a[i], b[i]), hi = Math.max(a[i], b[i]), I = hi - lo;
+    c1[i] = clamp(lo - al * I + rng() * (1 + 2 * al) * I, lb[i], ub[i]);
+    c2[i] = clamp(lo - al * I + rng() * (1 + 2 * al) * I, lb[i], ub[i]);
+  }
+}
+function mutateGauss(c, prob, sf, rng) {
+  const g = prob.group, nG = prob.dim / g, pm = Math.min(1, 2 / nG);
+  for (let k = 0; k < nG; k++) {
+    if (rng() >= pm) continue;
+    for (let t = 0; t < g; t++) {
+      const i = k * g + t;
+      c[i] = clamp(c[i] + gauss(rng) * sf * (prob.ub[i] - prob.lb[i]), prob.lb[i], prob.ub[i]);
+    }
+  }
+}
+function* algGA(ctx, prob, prm, rng) {
+  const NP = prm.pop | 0, G = prm.gens | 0, ELITE = 2, TOUR = 3, PC = 0.9;
+  const cross = prm.cross === 'blx' ? blx : sbx;
+  let P = [], F = [];
+  for (let i = 0; i < NP; i++) { const x = prob.random(rng); P.push(x); F.push(ctx.evalX(x)); ctx.pop = P; yield; }
+  ctx.gen = 1;
+  const tour = () => { let b = (rng() * NP) | 0; for (let t = 1; t < TOUR; t++) { const c = (rng() * NP) | 0; if (F[c] > F[b]) b = c; } return P[b]; };
+  for (let g = 1; g < G; g++) {
+    const order = F.map((f, i) => i).sort((i, j) => F[j] - F[i]);
+    const P2 = [], F2 = [];
+    for (let e = 0; e < ELITE && e < NP; e++) { P2.push(P[order[e]]); F2.push(F[order[e]]); }
+    while (P2.length < NP) {
+      const a = tour(), b = tour();
+      const c1 = Float64Array.from(a), c2 = Float64Array.from(b);
+      if (rng() < PC) cross(a, b, c1, c2, prob.lb, prob.ub, rng);
+      mutateGauss(c1, prob, prm.sigma, rng); mutateGauss(c2, prob, prm.sigma, rng);
+      P2.push(c1); F2.push(ctx.evalX(c1)); yield;
+      if (P2.length < NP) { P2.push(c2); F2.push(ctx.evalX(c2)); yield; }
+    }
+    P = P2; F = F2; ctx.pop = P; ctx.gen = g + 1;
+  }
+}
+function* algPSO(ctx, prob, prm, rng) {
+  const NP = prm.pop | 0, IT = prm.iters | 0, w = prm.w, c1 = prm.c1, c2 = prm.c2, dim = prob.dim;
+  const rg = prob.ub.map((u, i) => u - prob.lb[i]);
+  const X = [], V = [], PB = [], PBF = [];
+  let GB = null, GBF = -Infinity;
+  for (let i = 0; i < NP; i++) {
+    const x = prob.random(rng), v = new Float64Array(dim);
+    for (let d = 0; d < dim; d++) v[d] = (rng() * 2 - 1) * 0.05 * rg[d];
+    const f = ctx.evalX(x);
+    X.push(x); V.push(v); PB.push(Float64Array.from(x)); PBF.push(f);
+    if (f > GBF) { GBF = f; GB = Float64Array.from(x); }
+    ctx.pop = X; yield;
+  }
+  ctx.gen = 1;
+  for (let it = 1; it < IT; it++) {
+    for (let i = 0; i < NP; i++) {
+      const x = X[i], v = V[i], pb = PB[i];
+      for (let d = 0; d < dim; d++) {
+        let vd = w * v[d] + c1 * rng() * (pb[d] - x[d]) + c2 * rng() * (GB[d] - x[d]);
+        const vm = prm.vmax * rg[d];
+        if (vd > vm) vd = vm; else if (vd < -vm) vd = -vm;
+        let xd = x[d] + vd;
+        if (xd < prob.lb[d]) { xd = prob.lb[d]; vd = 0; } else if (xd > prob.ub[d]) { xd = prob.ub[d]; vd = 0; }
+        v[d] = vd; x[d] = xd;
+      }
+      const f = ctx.evalX(x);
+      if (f > PBF[i]) { PBF[i] = f; PB[i].set(x); }
+      if (f > GBF) { GBF = f; GB.set(x); }
+      yield;
+    }
+    ctx.gen = it + 1;
+  }
+}
+function* algSA(ctx, prob, prm, rng) {
+  let x = prob.random(rng), f = ctx.evalX(x), T = prm.T0;
+  ctx.cur = x; ctx.T = T; yield;
+  for (let k = 1; k < prm.evals; k++) {
+    const y = prob.neighbor(x, rng, prm.sigma), fy = ctx.evalX(y);
+    if (fy >= f || rng() < Math.exp((fy - f) / T)) { x = y; f = fy; }
+    T *= prm.alpha; ctx.cur = x; ctx.T = T; yield;
+  }
+}
+// NSGA-II simplificado: max AEP, min cable; dominancia con restricciones (válidos primero).
+// ctx.evalMO(x) -> {aep, cable, cv}
+function dominatesMO(p, q) {
+  if (p.cv === 0 && q.cv > 0) return true;
+  if (p.cv > 0 && q.cv === 0) return false;
+  if (p.cv > 0 && q.cv > 0) return p.cv < q.cv;
+  return p.aep >= q.aep && p.cable <= q.cable && (p.aep > q.aep || p.cable < q.cable);
+}
+function nondomSort(R) {
+  const n = R.length, S = R.map(() => []), cnt = new Int32Array(n), fronts = [[]];
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      if (dominatesMO(R[i], R[j])) S[i].push(j); else if (dominatesMO(R[j], R[i])) cnt[i]++;
+    }
+    if (cnt[i] === 0) { R[i].rank = 0; fronts[0].push(i); }
+  }
+  let k = 0;
+  while (fronts[k].length) {
+    const next = [];
+    for (const i of fronts[k]) for (const j of S[i]) { if (--cnt[j] === 0) { R[j].rank = k + 1; next.push(j); } }
+    k++; fronts.push(next);
+  }
+  fronts.pop();
+  return fronts;
+}
+function crowding(R, idx) {
+  for (const i of idx) R[i].crowd = 0;
+  if (idx.length <= 2) { for (const i of idx) R[i].crowd = Infinity; return; }
+  for (const key of ['aep', 'cable']) {
+    const s = idx.slice().sort((i, j) => R[i][key] - R[j][key]);
+    const span = (R[s[s.length - 1]][key] - R[s[0]][key]) || 1;
+    R[s[0]].crowd = R[s[s.length - 1]].crowd = Infinity;
+    for (let t = 1; t < s.length - 1; t++) R[s[t]].crowd += (R[s[t + 1]][key] - R[s[t - 1]][key]) / span;
+  }
+}
+function* algNSGA2(ctx, prob, prm, rng) {
+  const NP = prm.pop | 0, G = prm.gens | 0;
+  let P = [];
+  for (let i = 0; i < NP; i++) { const x = prob.random(rng); const r = ctx.evalMO(x); r.x = x; P.push(r); ctx.pop = P.map(p => p.x); yield; }
+  let fr = nondomSort(P); fr.forEach(f => crowding(P, f));
+  ctx.popMO = P;
+  const better = (a, b) => (a.rank < b.rank || (a.rank === b.rank && a.crowd > b.crowd)) ? a : b;
+  const tour = () => better(P[(rng() * NP) | 0], P[(rng() * NP) | 0]);
+  ctx.gen = 1;
+  for (let g = 1; g < G; g++) {
+    const Q = [];
+    while (Q.length < NP) {
+      const a = tour().x, b = tour().x;
+      const c1 = Float64Array.from(a), c2 = Float64Array.from(b);
+      if (rng() < 0.9) sbx(a, b, c1, c2, prob.lb, prob.ub, rng);
+      mutateGauss(c1, prob, prm.sigma, rng); mutateGauss(c2, prob, prm.sigma, rng);
+      for (const c of [c1, c2]) { if (Q.length < NP) { const r = ctx.evalMO(c); r.x = c; Q.push(r); yield; } }
+    }
+    const R = P.concat(Q);
+    const fronts = nondomSort(R);
+    const NPn = [];
+    for (const f of fronts) {
+      crowding(R, f);
+      if (NPn.length + f.length <= NP) { for (const i of f) NPn.push(R[i]); }
+      else { f.sort((i, j) => R[j].crowd - R[i].crowd); for (const i of f) { if (NPn.length < NP) NPn.push(R[i]); } break; }
+    }
+    P = NPn; fr = nondomSort(P); fr.forEach(f => crowding(P, f));
+    ctx.pop = P.map(p => p.x); ctx.popMO = P; ctx.gen = g + 1;
+  }
+}
+/*CORE-END*/
+
+/* =====================================================================
+   INTERFAZ
+   ===================================================================== */
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+const nf = (v, d = 1) => Number.isFinite(v) ? v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—';
+const nInt = (v) => Number.isFinite(v) ? Math.round(v).toLocaleString('en-US') : '—';
+const sgn = (v, d = 1) => (v > 0 ? '+' : (v < 0 ? '−' : '±')) + nf(Math.abs(v), d);
+const FONT = 'Arial, "Helvetica Neue", Helvetica, sans-serif';
+const COL = { navy: '#29334a', navy2: '#384967', deep: '#202a44', slate: '#4d5f80', soft: '#6e80a9', yellow: '#ffc600',
+  cyan: '#00B4D8', purple: '#6C63FF', orange: '#F4A261', teal: '#149c8c', red: '#C81E1E', line: '#dde5ee', bg: '#F7FAFC' };
+const DIRNAMES = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const dirName = (deg) => DIRNAMES[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
+const sectorOf = (deg) => Math.round((((deg % 360) + 360) % 360) / 30) % 12;
+const P_FARM = N_T * P_RATED / 1000 * 8.76;           // GWh/yr a potencia nominal (12 × 5 MW × 8760 h)
+const EUR_MWH = 60;
+let FS = 16;
+const baseFont = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
+const ICON = {
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>',
+  reset: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1.5L6.5 6 12 10.5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" fill="currentColor"/></svg>',
+};
+
+// ---------- Algoritmos: metadatos para la interfaz ----------
+const fld = (key, label, def, min, max, step) => ({ key, label, def, min, max, step });
+const ALGS = {
+  random: { short: 'Random', name: 'Random search', color: '#8a97b3', gen: algRandom, genLbl: 'Sample',
+    desc: 'Generates <b>valid layouts at random</b> and keeps the best one. It is the minimum baseline: a smarter method should beat it with the same number of evaluations.',
+    fields: [fld('evals', 'Evaluations', 4000, 100, 20000, 100)],
+    budget: (p) => p.evals, genMax: (p) => p.evals, prm: (p) => ({ evals: p.evals }) },
+  ga: { short: 'GA', name: 'Genetic algorithm', color: '#6C63FF', gen: algGA, genLbl: 'Generation',
+    desc: 'A <b>population</b> of layouts evolves: tournament selection, SBX or BLX-α <b>crossover</b> between two parents, Gaussian <b>mutation</b> and <b>elitism</b> (the 2 best pass on unchanged).',
+    fields: [fld('pop', 'Population', 40, 6, 200, 2), fld('gens', 'Generations', 100, 2, 500, 1),
+      { key: 'cross', label: 'Crossover', def: 'sbx', options: [['sbx', 'SBX'], ['blx', 'BLX-α']] }, fld('sigma', 'Mutation σ (% side)', 5, 0.5, 30, 0.5)],
+    budget: (p) => p.pop + (p.gens - 1) * Math.max(0, p.pop - 2), genMax: (p) => p.gens, prm: (p) => ({ pop: p.pop, gens: p.gens, cross: p.cross, sigma: p.sigma / 100 }) },
+  pso: { short: 'PSO', name: 'Particle swarm optimization', color: '#F4A261', gen: algPSO, genLbl: 'Iteration',
+    desc: 'Each particle is a layout that “flies”: it keeps part of its velocity (<b>inertia w</b>) and is pulled toward its own best position (<b>c1</b>) and toward the best position of the swarm (<b>c2</b>).',
+    fields: [fld('pop', 'Particles', 40, 4, 200, 2), fld('iters', 'Iterations', 100, 2, 500, 1), fld('w', 'Inertia w', 0.72, 0, 1.2, 0.01),
+      fld('c1', 'c1 (memory)', 1.49, 0, 3, 0.01), fld('c2', 'c2 (social)', 1.49, 0, 3, 0.01), fld('vmax', 'Max. velocity (% side)', 20, 1, 100, 1)],
+    budget: (p) => p.pop * p.iters, genMax: (p) => p.iters, prm: (p) => ({ pop: p.pop, iters: p.iters, w: p.w, c1: p.c1, c2: p.c2, vmax: p.vmax / 100 }) },
+  sa: { short: 'Annealing', name: 'Simulated annealing', color: '#149c8c', gen: algSA, genLbl: 'Temperature T',
+    desc: 'Moves <b>one turbine</b> at random (Gaussian jump). It always accepts improvements and sometimes accepts worse designs (probability e<sup>ΔAEP/T</sup>). The <b>temperature</b> drops at every step: T ← α·T.',
+    fields: [fld('evals', 'Evaluations', 4000, 100, 20000, 100), fld('T0', 'Initial T₀ (GWh)', 1, 0.01, 20, 0.01),
+      fld('alpha', 'Cooling α', 0.999, 0.9, 0.99999, 0.0001), fld('sigma', 'Jump σ (% side)', 5, 0.5, 30, 0.5)],
+    budget: (p) => p.evals, genMax: null, prm: (p) => ({ evals: p.evals, T0: p.T0, alpha: p.alpha, sigma: p.sigma / 100 }) },
+};
+const SRC = {
+  manual: { label: 'You (manual)', color: '#ffc600' },
+  random: { label: 'Random', color: '#8a97b3' },
+  ga: { label: 'Genetic', color: '#6C63FF' },
+  pso: { label: 'PSO', color: '#F4A261' },
+  sa: { label: 'Annealing', color: '#149c8c' },
+  param: { label: 'Parametric grid', color: '#29334a' },
+  nsga: { label: 'NSGA-II', color: '#00B4D8' },
+};
+const SPEEDS = [1, 3, 10, 40, 1e9];
+const SPEED_LBL = ['Very slow', 'Slow', 'Medium', 'Fast', 'Max'];
+const SHADES = [0, -0.35, 0.4, -0.55, 0.6, -0.18, 0.22];
+function shade(hex, t) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const T = t < 0 ? 20 : 255, p = Math.abs(t);
+  r = Math.round(r + (T - r) * p); g = Math.round(g + (T - g) * p); b = Math.round(b + (T - b) * p);
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+}
+
+// ---------- Estado ----------
+const S = {
+  mode: 'manual', wake: 'none', dir: 240, showLoss: true, showPop: true, speed: 2,
+  alg: 'ga', prm: {},
+  man: { X: new Float64Array(N_T), Y: new Float64Array(N_T), ev: null, evals: 0, initAep: 0 },
+  param: { p: [7, 5, 0, 90, 2000, 1250], ev: null, n: 0, alg: 'ga' },
+  mo: { sel: null, ev: null, hover: null },
+  buckets: {},
+};
+for (const k of Object.keys(ALGS)) { S.prm[k] = { seed: 1 }; for (const f of ALGS[k].fields) S.prm[k][f.key] = f.def; }
+
+const LS_KEY = 'uc-parque-eolico-v1_en';
+function lsRead() { try { const s = localStorage.getItem(LS_KEY); return s ? JSON.parse(s) : {}; } catch (e) { return {}; } }
+function lsWrite(o) { try { localStorage.setItem(LS_KEY, JSON.stringify(o)); return true; } catch (e) { return false; } }
+
+function B() {                         // datos que dependen del modelo (k): récord, ejecuciones, histórico
+  const key = String(K_WAKE);
+  if (!S.buckets[key]) {
+    const b = { record: null, runs: [], archive: [], front: [], viewRun: null, ver: 0 };
+    S.buckets[key] = b;
+    const saved = lsRead()[key];
+    if (saved && Array.isArray(saved.X) && saved.X.length === N_T) {
+      const X = Float64Array.from(saved.X), Y = Float64Array.from(saved.Y);
+      const det = violationDetail(X, Y, N_T);
+      if (det.count === 0) b.record = { X, Y, aep: aepGWh(X, Y, N_T), saved: true };
+    }
+  }
+  return S.buckets[key];
+}
+
+// Evalúa un layout para mostrarlo (AEP, energía por turbina, violaciones)
+function evalLayout(X, Y, n) {
+  const Xc = new Float64Array(n), Yc = new Float64Array(n);
+  for (let i = 0; i < n; i++) { Xc[i] = X[i]; Yc[i] = Y[i]; }
+  const perT = new Float64Array(n);
+  const aep = aepGWh(Xc, Yc, n, perT);
+  const det = violationDetail(Xc, Yc, n);
+  return { X: Xc, Y: Yc, n, aep, perT, det, valid: det.count === 0 && n === N_T,
+    loss: n ? 1 - aep / (n * AEP_1) : 0, cf: aep / P_FARM };
+}
+
+// ---------- Histórico de diseños (modo multiobjetivo) ----------
+function archiveAdd(src, X, Y, aep, cableM) {
+  const b = B();
+  const c = (cableM === undefined ? cableMST(X, Y, N_T) : cableM) / 1000;
+  const L = new Float32Array(2 * N_T);
+  for (let i = 0; i < N_T; i++) { L[2 * i] = X[i]; L[2 * i + 1] = Y[i]; }
+  const p = { a: aep, c, s: src, L };
+  b.archive.push(p); b.ver++;
+  frontInsert(b.front, p);
+  if (b.archive.length > 45000) pruneArchive(b);
+  dirty.pareto = true;
+  return p;
+}
+function frontInsert(F, p) {           // F ordenado por cable creciente (y AEP creciente)
+  let lo = 0, hi = F.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (F[mid].c <= p.c) lo = mid + 1; else hi = mid; }
+  if (lo > 0 && F[lo - 1].a >= p.a) return false;
+  let start = lo;
+  while (start > 0 && F[start - 1].c === p.c && F[start - 1].a < p.a) start--;
+  let j = lo; while (j < F.length && F[j].a <= p.a) j++;
+  F.splice(start, j - start, p);
+  return true;
+}
+function pruneArchive(b) {
+  const keep = new Set(b.front);
+  if (S.mo.sel) keep.add(S.mo.sel);
+  const others = b.archive.filter((p) => !keep.has(p));
+  const rng = mulberry32(b.archive.length);
+  for (let i = others.length - 1; i > 0; i--) { const j = (rng() * (i + 1)) | 0; const t = others[i]; others[i] = others[j]; others[j] = t; }
+  b.archive = Array.from(keep).concat(others.slice(0, 28000)); b.ver++;
+}
+function unpackL(L) {
+  const X = new Float64Array(N_T), Y = new Float64Array(N_T);
+  for (let i = 0; i < N_T; i++) { X[i] = L[2 * i]; Y[i] = L[2 * i + 1]; }
+  return { X, Y };
+}
+
+// ---------- Motor de ejecución ----------
+const RES = {};
+const ENG = { run: null, paused: false };
+let RUN_ID = 0;
+function newRun(kind, algKey, p) {
+  const A = ALGS[algKey], b = B();
+  const prob = kind === 'param' ? PARAM : FREE;
+  const nSame = b.runs.filter((r) => r.alg === algKey && r.kind === kind).length;
+  const run = {
+    id: ++RUN_ID, kind, alg: algKey, prob, p: Object.assign({}, p), seed: p.seed | 0,
+    label: A.short + (algKey === 'ga' ? ' ' + (p.cross === 'blx' ? 'BLX' : 'SBX') : '') + (kind === 'param' ? ' · 6-var grid' : '') + ' · seed ' + p.seed,
+    color: shade(A.color, SHADES[nSame % SHADES.length]), dash: kind === 'param',
+    budget: A.budget(p), genMax: A.genMax ? A.genMax(p) : 0,
+    evals: 0, bestF: -Infinity, bestX: null, feasAep: -Infinity, feasX: null, hist: [],
+    pop: null, cur: null, gen: 0, T: 0, done: false, stopped: false, fast: false,
+    src: kind === 'param' ? 'param' : algKey,
+  };
+  run.evalX = function (x) {
+    const r = evaluate(this.prob, x, RES);
+    this.evals++;
+    if (r.F > this.bestF) { this.bestF = r.F; this.bestX = Float64Array.from(x); }
+    if (r.feasible) {
+      archiveAdd(this.src, _TMP.X, _TMP.Y, r.aep);
+      if (r.aep > this.feasAep) { this.feasAep = r.aep; this.feasX = Float64Array.from(x); this.hist.push([this.evals, r.aep]); }
+    }
+    return r.F;
+  };
+  run.it = A.gen(run, prob, A.prm(p), mulberry32(run.seed));
+  return run;
+}
+function newMORun(p) {
+  const run = { id: ++RUN_ID, kind: 'mo', alg: 'nsga', src: 'nsga', p, seed: p.seed, label: 'NSGA-II · seed ' + p.seed,
+    budget: p.pop * p.gens, genMax: p.gens, evals: 0, pop: null, popMO: null, gen: 0, done: false, prob: FREE };
+  run.evalMO = function (x) {
+    const r = evaluate(FREE, x, RES);
+    this.evals++;
+    const c = cableMST(_TMP.X, _TMP.Y, N_T);
+    if (r.feasible) archiveAdd('nsga', _TMP.X, _TMP.Y, r.aep, c);
+    return { aep: r.aep, cable: c, cv: r.feasible ? 0 : r.viol + 1 };
+  };
+  run.it = algNSGA2(run, FREE, { pop: p.pop, gens: p.gens, sigma: 0.05 }, mulberry32(p.seed));
+  return run;
+}
+function startRun(run) {
+  stopRun();
+  if (run.kind !== 'mo') { B().runs.push(run); if (!run.fast) B().viewRun = run.id; }
+  ENG.run = run; ENG.paused = false;
+  dirtyAll(); updateButtons();
+}
+function stopRun() {
+  const r = ENG.run;
+  if (!r) return;
+  if (!r.done) { r.done = true; r.stopped = true; if (r.label.indexOf('(stopped)') < 0) r.label += ' (stopped)'; }
+  ENG.run = null; ENG.paused = false;
+  updateButtons(); dirtyAll();
+}
+function finishRun(r) {
+  r.done = true; ENG.run = null; ENG.paused = false;
+  if (r.kind === 'param' && r.feasX) { S.param.p = Array.from(r.feasX); syncSliders(); evalParam(); }
+  if (r.kind === 'mo') {
+    const rep = repMO(r);
+    if (rep) selectMO(rep);
+    toast('NSGA-II finished: the front has <b>' + B().front.length + '</b> designs');
+  } else if (Number.isFinite(r.feasAep)) {
+    toast(ALGS[r.alg].name + (r.kind === 'param' ? ' (grid)' : '') + ': <b>' + nf(r.feasAep) + ' GWh/yr</b> in ' + nInt(r.evals) + ' evaluations');
+  }
+  updateButtons(); dirtyAll();
+}
+let lastLegend = 0;
+function stepEngine() {
+  const r = ENG.run;
+  if (!r || ENG.paused) return;
+  const quota = r.fast ? 1e9 : SPEEDS[S.speed];
+  const t0 = performance.now();
+  let k = 0;
+  while (k < quota) {
+    const st = r.it.next(); k++;
+    if (st.done) { finishRun(r); break; }
+    if ((k & 7) === 0 && performance.now() - t0 > 14) break;
+  }
+  dirty.map = dirty.score = dirty.conv = true;
+  if (performance.now() - lastLegend > 350) dirty.legend = true;
+}
+
+// ---------- Banderas de redibujado ----------
+const dirty = { map: true, score: true, conv: true, pareto: true, legend: true, rose: true, bg: true };
+function dirtyAll() { for (const k in dirty) dirty[k] = true; }
+
+// ---------- Modo manual ----------
+function evalManual() { S.man.ev = evalLayout(S.man.X, S.man.Y, N_T); dirty.map = dirty.score = true; }
+function commitManual() {
+  const m = S.man, ev = m.ev, b = B();
+  m.evals++;
+  if (ev.valid) {
+    archiveAdd('manual', ev.X, ev.Y, ev.aep);
+    if (!b.record || ev.aep > b.record.aep + 1e-9) {
+      const first = !b.record;
+      b.record = { X: Float64Array.from(ev.X), Y: Float64Array.from(ev.Y), aep: ev.aep, saved: false };
+      if (!first) { toast('New record! <b>' + nf(ev.aep) + ' GWh/yr</b>'); flash($('#mRecBox')); }
+      dirty.conv = true;
+    }
+  }
+  dirty.score = true;
+}
+function setManualLayout(X, Y, commit) {
+  for (let i = 0; i < N_T; i++) { S.man.X[i] = X[i]; S.man.Y[i] = Y[i]; }
+  evalManual();
+  if (commit) commitManual();
+}
+function flash(el) { if (!el) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+
+// ---------- Modo paramétrico ----------
+const PFIELDS = [
+  { i: 0, label: 'r₁ · spacing within rows', unit: 'D', min: 3, max: 12, step: 0.1, d: 1 },
+  { i: 1, label: 'r₂ · spacing between rows', unit: 'D', min: 3, max: 12, step: 0.1, d: 1 },
+  { i: 2, label: 'θ₁ · row rotation (0° = E-W)', unit: '°', min: 0, max: 180, step: 1, d: 0 },
+  { i: 3, label: 'θ₂ · row-column angle', unit: '°', min: 30, max: 150, step: 1, d: 0 },
+  { i: 4, label: 'x₀ · origin (East)', unit: 'm', min: 0, max: SITE_W, step: 10, d: 0 },
+  { i: 5, label: 'y₀ · origin (North)', unit: 'm', min: 0, max: SITE_H, step: 10, d: 0 },
+];
+function evalParam() {
+  PARAM.decode(S.param.p, _TMP);
+  S.param.ev = evalLayout(_TMP.X, _TMP.Y, _TMP.n);
+  dirty.map = dirty.score = true;
+}
+function syncSliders() {
+  for (const f of PFIELDS) {
+    const inp = $('#ps' + f.i), out = $('#po' + f.i);
+    if (!inp) continue;
+    inp.value = S.param.p[f.i];
+    out.textContent = nf(S.param.p[f.i], f.d) + ' ' + f.unit;
+  }
+}
+function bestFreeRef() {
+  const b = B();
+  let best = null;
+  if (b.record) best = { aep: b.record.aep, src: 'your best manual design' };
+  for (const r of b.runs) if (r.kind === 'free' && Number.isFinite(r.feasAep) && (!best || r.feasAep > best.aep)) best = { aep: r.feasAep, src: r.label };
+  return best;
+}
+function bestParamRef() {
+  const b = B();
+  let best = null;
+  const ev = S.param.ev;
+  if (ev && ev.valid) best = { aep: ev.aep, src: 'current grid' };
+  for (const r of b.runs) if (r.kind === 'param' && Number.isFinite(r.feasAep) && (!best || r.feasAep > best.aep)) best = { aep: r.feasAep, src: r.label };
+  return best;
+}
+
+// ---------- Modo multiobjetivo ----------
+function selectMO(p) {
+  S.mo.sel = p;
+  const u = unpackL(p.L);
+  S.mo.ev = evalLayout(u.X, u.Y, N_T);
+  dirty.map = dirty.score = dirty.pareto = true;
+}
+function repMO(run) {
+  if (!run || !run.popMO) return null;
+  const f = run.popMO.filter((q) => q.rank === 0 && q.cv === 0).sort((a, b) => a.cable - b.cable);
+  if (!f.length) return null;
+  const q = f[Math.floor(f.length / 2)];
+  const L = new Float32Array(q.x);
+  return { a: q.aep, c: q.cable / 1000, s: 'nsga', L };
+}
+
+/* ---------------------------------------------------------------------
+   MAPA
+   --------------------------------------------------------------------- */
+const mapCv = $('#map');
+const M = { w: 600, h: 400, s: 0.1, ox: 0, oy: 0, dpr: 1, pad: null, bg: document.createElement('canvas') };
+const sx = (x) => M.ox + x * M.s;
+const sy = (y) => M.oy + (SITE_H - y) * M.s;
+function fitCanvas(cv, w, h) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+function sizeLayout() {
+  FS = baseFont();
+  const wrap = $('#mapWrap'), tools = $('#mapTools'), panel = $('#panel');
+  const wide = window.innerWidth > 1000;
+  const pad = { l: FS * 2.4, r: FS * 0.8, t: FS * 2.1, b: FS * 1.9 };
+  let w = wrap.clientWidth;
+  const hOf = (ww) => pad.t + pad.b + (ww - pad.l - pad.r) * SITE_H / SITE_W;
+  if (wide) {
+    const top = wrap.getBoundingClientRect().top + window.scrollY;
+    const avail = window.innerHeight - top - tools.offsetHeight - FS * 1.3;
+    if (hOf(w) > avail && avail > 280) w = pad.l + pad.r + (avail - pad.t - pad.b) * SITE_W / SITE_H;
+  }
+  w = Math.floor(Math.max(280, w));
+  const h = Math.floor(hOf(w));
+  fitCanvas(mapCv, w, h);
+  M.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  M.w = w; M.h = h; M.pad = pad; M.s = (w - pad.l - pad.r) / SITE_W; M.ox = pad.l; M.oy = pad.t;
+  if (wide) {
+    const ptop = panel.getBoundingClientRect().top + window.scrollY;
+    panel.style.maxHeight = Math.max(360, window.innerHeight - ptop - FS * 0.6) + 'px';
+  } else panel.style.maxHeight = 'none';
+  buildBg();
+  dirtyAll();
+}
+function buildBg() {
+  const c = M.bg, dpr = M.dpr;
+  c.width = mapCv.width; c.height = mapCv.height;
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, M.w, M.h);
+  // emplazamiento
+  g.fillStyle = '#EEF6FA'; g.fillRect(sx(0), sy(SITE_H), SITE_W * M.s, SITE_H * M.s);
+  g.strokeStyle = '#d9e5ef'; g.lineWidth = 1;
+  g.beginPath();
+  for (let x = 500; x < SITE_W; x += 500) { g.moveTo(sx(x), sy(0)); g.lineTo(sx(x), sy(SITE_H)); }
+  for (let y = 500; y < SITE_H; y += 500) { g.moveTo(sx(0), sy(y)); g.lineTo(sx(SITE_W), sy(y)); }
+  g.stroke();
+  // ejes en km
+  g.fillStyle = COL.slate; g.font = (FS * 0.78) + 'px ' + FONT;
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let x = 0; x <= SITE_W; x += 1000) g.fillText((x / 1000) + (x === SITE_W ? ' km' : ''), sx(x), sy(0) + FS * 0.35);
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let y = 0; y <= SITE_H; y += 500) if (y % 1000 === 0 || y === SITE_H) g.fillText(nf(y / 1000, y % 1000 ? 1 : 0), sx(0) - FS * 0.35, sy(y));
+  // zona protegida
+  const pat = document.createElement('canvas'); pat.width = pat.height = 12;
+  const pg = pat.getContext('2d'); pg.strokeStyle = 'rgba(47,125,74,.45)'; pg.lineWidth = 1.5;
+  pg.beginPath(); pg.moveTo(0, 12); pg.lineTo(12, 0); pg.moveTo(-3, 3); pg.lineTo(3, -3); pg.moveTo(9, 15); pg.lineTo(15, 9); pg.stroke();
+  g.beginPath();
+  ZONE.forEach((p, i) => (i ? g.lineTo(sx(p[0]), sy(p[1])) : g.moveTo(sx(p[0]), sy(p[1]))));
+  g.closePath();
+  g.fillStyle = 'rgba(106,170,110,.20)'; g.fill();
+  g.fillStyle = g.createPattern(pat, 'repeat'); g.fill();
+  g.setLineDash([6, 4]); g.strokeStyle = '#2f7d4a'; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
+  let cx = 0, cy = 0; ZONE.forEach((p) => { cx += p[0]; cy += p[1]; }); cx /= ZONE.length; cy /= ZONE.length;
+  g.font = 'bold ' + (FS * 0.8) + 'px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(255,255,255,.8)';
+  const tw = g.measureText('Protected area').width;
+  g.fillRect(sx(cx) - tw / 2 - 5, sy(cy + 120) - FS * 0.55, tw + 10, FS * 2.1);
+  g.fillStyle = '#1f5a34'; g.fillText('Protected area', sx(cx), sy(cy + 120));
+  g.font = (FS * 0.72) + 'px ' + FONT; g.fillText('(bird SPA)', sx(cx), sy(cy + 120) + FS * 0.95);
+  // borde
+  g.strokeStyle = COL.navy; g.lineWidth = 2;
+  g.strokeRect(sx(0), sy(SITE_H), SITE_W * M.s, SITE_H * M.s);
+  // norte
+  const nx = M.w - M.pad.r - FS * 0.6, ny = FS * 1.05;
+  g.fillStyle = COL.navy; g.beginPath(); g.moveTo(nx, ny - FS * 0.7); g.lineTo(nx + FS * 0.38, ny + FS * 0.25); g.lineTo(nx, ny + FS * 0.05); g.lineTo(nx - FS * 0.38, ny + FS * 0.25); g.closePath(); g.fill();
+  g.font = 'bold ' + (FS * 0.8) + 'px ' + FONT; g.textAlign = 'right'; g.fillText('N', nx - FS * 0.6, ny);
+}
+
+// Rampa de color del mapa de calor (déficit 0 → 35 %)
+const HEAT_LUT = (function () {
+  const st = [[0, 0, 180, 216, 0], [0.06, 0, 180, 216, 0.22], [0.35, 0, 180, 216, 0.55], [0.7, 0, 93, 186, 0.75], [1, 32, 42, 68, 0.88]];
+  const lut = new Uint8ClampedArray(256 * 4);
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255; let k = 0; while (k < st.length - 2 && t > st[k + 1][0]) k++;
+    const a = st[k], b = st[k + 1], u = (t - a[0]) / (b[0] - a[0]);
+    for (let c = 0; c < 4; c++) lut[4 * i + c] = (a[c + 1] + (b[c + 1] - a[c + 1]) * u) * (c === 3 ? 255 : 1);
+  }
+  return lut;
+})();
+const heat = { cv: document.createElement('canvas'), key: '' };
+function layoutKey(X, Y, n) { let s = n + ':'; for (let i = 0; i < n; i++) s += Math.round(X[i]) + ',' + Math.round(Y[i]) + ';'; return s; }
+function drawHeat(ctx, X, Y, n) {
+  const key = S.dir + '|' + K_WAKE + '|' + layoutKey(X, Y, n);
+  const NXh = 128, NYh = 80;
+  if (heat.key !== key) {
+    heat.cv.width = NXh; heat.cv.height = NYh;
+    const hg = heat.cv.getContext('2d'), img = hg.createImageData(NXh, NYh), d = img.data;
+    const th = S.dir * Math.PI / 180, tx = -Math.sin(th), ty = -Math.cos(th);
+    const cw = SITE_W / NXh, ch = SITE_H / NYh;
+    for (let j = 0; j < NYh; j++) {
+      const y = SITE_H - (j + 0.5) * ch;
+      for (let i = 0; i < NXh; i++) {
+        const x = (i + 0.5) * cw;
+        const def = deficitAt(x, y, X, Y, n, tx, ty);
+        const li = Math.min(255, Math.round(def / 0.35 * 255)) * 4, o = (j * NXh + i) * 4;
+        d[o] = HEAT_LUT[li]; d[o + 1] = HEAT_LUT[li + 1]; d[o + 2] = HEAT_LUT[li + 2]; d[o + 3] = HEAT_LUT[li + 3];
+      }
+    }
+    hg.putImageData(img, 0, 0);
+    heat.key = key;
+  }
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(heat.cv, sx(0), sy(SITE_H), SITE_W * M.s, SITE_H * M.s);
+  ctx.restore();
+}
+function clipSite(ctx) { ctx.beginPath(); ctx.rect(sx(0), sy(SITE_H), SITE_W * M.s, SITE_H * M.s); ctx.clip(); }
+function drawCones(ctx, X, Y, n) {
+  const th = S.dir * Math.PI / 180, tx = -Math.sin(th), ty = -Math.cos(th), nx = -ty, ny = tx;
+  const L = 6000;
+  ctx.save(); clipSite(ctx);
+  for (let i = 0; i < n; i++) {
+    const x0 = X[i], y0 = Y[i], x1 = x0 + tx * L, y1 = y0 + ty * L, w0 = R_ROT, w1 = R_ROT + K_WAKE * L;
+    ctx.beginPath();
+    ctx.moveTo(sx(x0 + nx * w0), sy(y0 + ny * w0)); ctx.lineTo(sx(x1 + nx * w1), sy(y1 + ny * w1));
+    ctx.lineTo(sx(x1 - nx * w1), sy(y1 - ny * w1)); ctx.lineTo(sx(x0 - nx * w0), sy(y0 - ny * w0)); ctx.closePath();
+    const gr = ctx.createLinearGradient(sx(x0), sy(y0), sx(x0 + tx * 3200), sy(y0 + ty * 3200));
+    gr.addColorStop(0, 'rgba(0,180,216,.45)'); gr.addColorStop(1, 'rgba(0,180,216,.04)');
+    ctx.fillStyle = gr; ctx.fill();
+    ctx.strokeStyle = 'rgba(0,140,180,.35)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  ctx.restore();
+}
+function turbineR() { return Math.max(R_ROT * M.s, FS * 0.62); }
+function drawTurbine(ctx, x, y, r, opt) {
+  const col = opt.bad ? COL.red : COL.navy;
+  if (opt.halo) { ctx.beginPath(); ctx.arc(x, y, r + 5, 0, 2 * Math.PI); ctx.fillStyle = 'rgba(255,198,0,.55)'; ctx.fill(); }
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI);
+  ctx.fillStyle = opt.fill || '#fff'; ctx.fill();
+  ctx.lineWidth = opt.bad ? 2.5 : 1.6; ctx.strokeStyle = col; ctx.stroke();
+  ctx.fillStyle = col;
+  for (let k = 0; k < 3; k++) {
+    const a = -Math.PI / 2 + k * 2 * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a);
+    const L = r * 0.92, wB = r * 0.17;
+    ctx.beginPath();
+    ctx.moveTo(x - sa * wB * 0.5, y + ca * wB * 0.5);
+    ctx.quadraticCurveTo(x + ca * L * 0.45 - sa * wB * 1.3, y + sa * L * 0.45 + ca * wB * 1.3, x + ca * L, y + sa * L);
+    ctx.lineTo(x + sa * wB * 0.5, y - ca * wB * 0.5);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.beginPath(); ctx.arc(x, y, Math.max(2, r * 0.17), 0, 2 * Math.PI); ctx.fill();
+}
+function lossFill(loss) {               // blanco → naranja según la pérdida de la turbina
+  const t = clamp(loss / 0.12, 0, 1);
+  const r = Math.round(255 + (244 - 255) * t), g = Math.round(255 + (162 - 255) * t), b = Math.round(255 + (97 - 255) * t);
+  return 'rgb(' + r + ',' + g + ',' + b + ')';
+}
+function drawLayout(ctx, ev, opt) {
+  const r = turbineR();
+  // parejas demasiado cercanas
+  ctx.save();
+  ctx.setLineDash([5, 4]); ctx.strokeStyle = COL.red; ctx.lineWidth = 2.5;
+  for (const [i, j] of ev.det.pairs) { ctx.beginPath(); ctx.moveTo(sx(ev.X[i]), sy(ev.Y[i])); ctx.lineTo(sx(ev.X[j]), sy(ev.Y[j])); ctx.stroke(); }
+  ctx.restore();
+  for (let i = 0; i < ev.n; i++) {
+    const loss = 1 - ev.perT[i] / AEP_1;
+    drawTurbine(ctx, sx(ev.X[i]), sy(ev.Y[i]), r, { bad: ev.det.bad[i], fill: S.showLoss ? lossFill(loss) : '#fff', halo: opt && opt.hl === i });
+  }
+  if (S.showLoss) {
+    ctx.font = 'bold ' + (FS * 0.72) + 'px ' + FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    for (let i = 0; i < ev.n; i++) {
+      const loss = 1 - ev.perT[i] / AEP_1;
+      const txt = '−' + nf(Math.max(0, loss * 100), 1) + '%';
+      const x = sx(ev.X[i]) + r * 0.75, y = sy(ev.Y[i]) + r * 0.6;
+      ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.strokeText(txt, x, y);
+      ctx.fillStyle = loss > 0.08 ? '#9a4a0e' : COL.navy2; ctx.fillText(txt, x, y);
+    }
+  }
+}
+function drawPopulation(ctx, prob, pop, color) {
+  if (!pop || !pop.length) return;
+  const T = { X: new Float64Array(64), Y: new Float64Array(64), n: 0 };
+  ctx.fillStyle = color; ctx.globalAlpha = 0.28;
+  const rr = Math.max(2.5, FS * 0.2);
+  ctx.beginPath();
+  for (const x of pop) {
+    prob.decode(x, T);
+    for (let i = 0; i < T.n; i++) { const px = sx(T.X[i]), py = sy(T.Y[i]); ctx.moveTo(px + rr, py); ctx.arc(px, py, rr, 0, 2 * Math.PI); }
+  }
+  ctx.fill(); ctx.globalAlpha = 1;
+}
+function drawGhost(ctx, prob, x, color) {
+  if (!x) return;
+  const T = { X: new Float64Array(64), Y: new Float64Array(64), n: 0 };
+  prob.decode(x, T);
+  const r = turbineR() * 0.8;
+  ctx.save(); ctx.globalAlpha = 0.5; ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+  for (let i = 0; i < T.n; i++) { ctx.beginPath(); ctx.arc(sx(T.X[i]), sy(T.Y[i]), r, 0, 2 * Math.PI); ctx.stroke(); }
+  ctx.restore();
+}
+function drawLattice(ctx, p) {
+  const L = latticeVectors(p), rg = latticeRange(L);
+  ctx.save(); clipSite(ctx);
+  ctx.strokeStyle = 'rgba(108,99,255,.28)'; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  const E = 9000;
+  for (let b = rg[2] - 1; b <= rg[3] + 1; b++) {
+    const x = L.ox + b * L.bx, y = L.oy + b * L.by, ux = L.ax / Math.hypot(L.ax, L.ay), uy = L.ay / Math.hypot(L.ax, L.ay);
+    ctx.moveTo(sx(x - ux * E), sy(y - uy * E)); ctx.lineTo(sx(x + ux * E), sy(y + uy * E));
+  }
+  for (let a = rg[0] - 1; a <= rg[1] + 1; a++) {
+    const x = L.ox + a * L.ax, y = L.oy + a * L.ay, ux = L.bx / Math.hypot(L.bx, L.by), uy = L.by / Math.hypot(L.bx, L.by);
+    ctx.moveTo(sx(x - ux * E), sy(y - uy * E)); ctx.lineTo(sx(x + ux * E), sy(y + uy * E));
+  }
+  ctx.stroke();
+  const all = []; latticeNodes(p, all);
+  ctx.strokeStyle = 'rgba(108,99,255,.7)'; ctx.lineWidth = 1.5;
+  for (const q of all) { ctx.beginPath(); ctx.arc(sx(q[0]), sy(q[1]), Math.max(3, FS * 0.22), 0, 2 * Math.PI); ctx.stroke(); }
+  ctx.restore();
+  // origen y vectores
+  const ox = sx(L.ox), oy = sy(L.oy);
+  const arrow = (x1, y1, lbl) => {
+    ctx.strokeStyle = COL.purple; ctx.fillStyle = COL.purple; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(x1, y1); ctx.stroke();
+    const a = Math.atan2(y1 - oy, x1 - ox), h = FS * 0.6;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - h * Math.cos(a - 0.4), y1 - h * Math.sin(a - 0.4)); ctx.lineTo(x1 - h * Math.cos(a + 0.4), y1 - h * Math.sin(a + 0.4)); ctx.closePath(); ctx.fill();
+    ctx.font = 'bold ' + (FS * 0.85) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const lx = x1 + Math.cos(a) * FS * 0.9, ly = y1 + Math.sin(a) * FS * 0.9;
+    ctx.lineWidth = 3.5; ctx.strokeStyle = '#fff'; ctx.strokeText(lbl, lx, ly); ctx.fillText(lbl, lx, ly);
+  };
+  arrow(sx(L.ox + L.ax), sy(L.oy + L.ay), 'r₁');
+  arrow(sx(L.ox + L.bx), sy(L.oy + L.by), 'r₂');
+  const h = FS * 0.75;
+  ctx.beginPath(); ctx.moveTo(ox, oy - h); ctx.lineTo(ox + h, oy); ctx.lineTo(ox, oy + h); ctx.lineTo(ox - h, oy); ctx.closePath();
+  ctx.fillStyle = COL.yellow; ctx.fill(); ctx.strokeStyle = COL.deep; ctx.lineWidth = 2; ctx.stroke();
+}
+function drawCable(ctx, ev) {
+  const edges = [];
+  cableMST(ev.X, ev.Y, ev.n, edges);
+  ctx.save();
+  ctx.strokeStyle = COL.navy2; ctx.lineWidth = 2.6; ctx.globalAlpha = 0.85;
+  ctx.beginPath();
+  for (const [u, v] of edges) {
+    const ux = u === ev.n ? SUBST[0] : ev.X[u], uy = u === ev.n ? SUBST[1] : ev.Y[u];
+    const vx = v === ev.n ? SUBST[0] : ev.X[v], vy = v === ev.n ? SUBST[1] : ev.Y[v];
+    ctx.moveTo(sx(ux), sy(uy)); ctx.lineTo(sx(vx), sy(vy));
+  }
+  ctx.stroke(); ctx.restore();
+}
+function drawSubstation(ctx) {
+  const x = sx(SUBST[0]), y = sy(SUBST[1]), h = FS * 0.7;
+  ctx.fillStyle = COL.deep; ctx.fillRect(x - h, y - h, 2 * h, 2 * h);
+  ctx.strokeStyle = COL.yellow; ctx.lineWidth = 2.5; ctx.strokeRect(x - h, y - h, 2 * h, 2 * h);
+  ctx.font = 'bold ' + (FS * 0.75) + 'px ' + FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.lineWidth = 3.5; ctx.strokeStyle = '#fff'; ctx.strokeText('Substation', x + h + 4, y - 3);
+  ctx.fillStyle = COL.deep; ctx.fillText('Substation', x + h + 4, y - 3);
+}
+function drawTopLine(ctx, text) {
+  ctx.font = (FS * 0.82) + 'px ' + FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = COL.navy2;
+  let t = text;
+  const maxW = M.w - M.pad.l - FS * 9;
+  while (ctx.measureText(t).width > maxW && t.length > 10) t = t.slice(0, -2);
+  if (t !== text) t = t.slice(0, -1) + '…';
+  ctx.fillText(t, M.pad.l, FS * 1.05);
+  if (S.wake !== 'none') {               // flecha del viento
+    const th = S.dir * Math.PI / 180, tx = -Math.sin(th), ty = -Math.cos(th);
+    const cx = M.w - M.pad.r - FS * 3.6, cy = FS * 1.05, L = FS * 0.75;
+    ctx.strokeStyle = COL.cyan; ctx.fillStyle = COL.cyan; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(cx - tx * L, cy + ty * L); ctx.lineTo(cx + tx * L, cy - ty * L); ctx.stroke();
+    const a = Math.atan2(-ty, tx), h = FS * 0.5, ex = cx + tx * L, ey = cy - ty * L;
+    ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - h * Math.cos(a - 0.5), ey - h * Math.sin(a - 0.5)); ctx.lineTo(ex - h * Math.cos(a + 0.5), ey - h * Math.sin(a + 0.5)); ctx.closePath(); ctx.fill();
+    ctx.font = 'bold ' + (FS * 0.72) + 'px ' + FONT; ctx.textAlign = 'right'; ctx.fillStyle = '#007a94';
+    ctx.fillText('wind', cx - L - 4, cy);
+  }
+}
+function drawCenterMsg(ctx, text) {
+  ctx.font = 'bold ' + (FS * 1.05) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const x = sx(SITE_W / 2), y = sy(SITE_H * 0.32), w = ctx.measureText(text).width + FS * 1.6;
+  ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.rect(x - w / 2, y - FS * 1.1, w, FS * 2.2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = COL.navy; ctx.fillText(text, x, y);
+}
+
+const drag = { i: -1, kind: '', hover: -1, id: null };
+function currentRun() { const b = B(); return b.runs.find((r) => r.id === b.viewRun) || null; }
+function runView(r) {
+  if (!r) return null;
+  const x = r.feasX || r.bestX;
+  if (!x) return null;
+  const key = r.feasAep + ':' + r.bestF + ':' + K_WAKE;
+  if (r._vk !== key) { r.prob.decode(x, _TMP); r._view = evalLayout(_TMP.X, _TMP.Y, _TMP.n); r._vk = key; }
+  return r._view;
+}
+function moView() {
+  const r = ENG.run;
+  if (r && r.kind === 'mo' && r.popMO) {
+    if (r._vg !== r.gen) { const rep = repMO(r); if (rep) { const u = unpackL(rep.L); r._view = evalLayout(u.X, u.Y, N_T); } r._vg = r.gen; }
+    return r._view || S.mo.ev;
+  }
+  return S.mo.ev;
+}
+function drawMap() {
+  const ctx = mapCv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, mapCv.width, mapCv.height);
+  ctx.drawImage(M.bg, 0, 0);
+  ctx.setTransform(M.dpr, 0, 0, M.dpr, 0, 0);
+  let ev = null, top = '', pop = null, popColor = COL.purple, ghost = null, prob = FREE, empty = '';
+  if (S.mode === 'manual') {
+    ev = S.man.ev;
+    top = 'Drag the turbines · 12 × 5 MW · D = 140 m · minimum spacing 3D = 420 m';
+  } else if (S.mode === 'algoritmos') {
+    const r = currentRun();
+    ev = runView(r);
+    if (r) {
+      const A = ALGS[r.alg];
+      top = [r.label, r.alg === 'sa' ? 'T = ' + nf(r.T, 3) + ' GWh' : (r.alg === 'random' ? '' : A.genLbl.toLowerCase() + ' ' + r.gen + '/' + r.genMax), nInt(r.evals) + ' evaluations'].filter(Boolean).join(' · ');
+      if (S.showPop && r.kind === 'free') {
+        if (r.alg === 'ga' || r.alg === 'pso') { pop = r.pop; popColor = A.color; }
+        else ghost = r.cur;
+      }
+      prob = r.prob;
+    } else empty = 'Choose an algorithm and press “Run”';
+  } else if (S.mode === 'parametrico') {
+    const r = ENG.run && ENG.run.kind === 'param' ? ENG.run : null;
+    const p = r && (r.feasX || r.bestX) ? r.feasX || r.bestX : S.param.p;
+    ev = r ? runView(r) || S.param.ev : S.param.ev;
+    drawLattice(ctx, p);
+    top = 'Grid: r₁ = ' + nf(p[0], 1) + 'D · r₂ = ' + nf(p[1], 1) + 'D · θ₁ = ' + nf(p[2], 0) + '° · θ₂ = ' + nf(p[3], 0) + '°' + (r ? ' · ' + ALGS[r.alg].short + ' ' + nInt(r.evals) + ' evaluations' : '');
+  } else {
+    ev = moView();
+    const r = ENG.run && ENG.run.kind === 'mo' ? ENG.run : null;
+    if (r && S.showPop) { pop = r.pop; popColor = COL.cyan; }
+    if (ev) top = 'Cable length (minimum spanning tree): ' + nf(cableMST(ev.X, ev.Y, ev.n) / 1000, 2) + ' km' + (r ? ' · NSGA-II generation ' + r.gen + '/' + r.genMax : '');
+  }
+  if (ev && ev.n) {
+    if (S.wake === 'heat') drawHeat(ctx, ev.X, ev.Y, ev.n);
+    else if (S.wake === 'cones') drawCones(ctx, ev.X, ev.Y, ev.n);
+  }
+  if (S.mode === 'pareto') { if (ev) drawCable(ctx, ev); drawSubstation(ctx); }
+  if (pop) drawPopulation(ctx, prob, pop, popColor);
+  if (ghost) drawGhost(ctx, prob, ghost, ALGS[currentRun().alg].color);
+  if (ev) {
+    if (S.mode === 'manual' && drag.i >= 0) {
+      ctx.save(); ctx.setLineDash([6, 5]); ctx.strokeStyle = COL.slate; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(sx(ev.X[drag.i]), sy(ev.Y[drag.i]), D_MIN * M.s, 0, 2 * Math.PI); ctx.stroke(); ctx.restore();
+    }
+    drawLayout(ctx, ev, { hl: S.mode === 'manual' ? (drag.i >= 0 ? drag.i : drag.hover) : -1 });
+  }
+  if (S.mode === 'parametrico') {                 // el origen por encima de las turbinas
+    const r = ENG.run && ENG.run.kind === 'param' ? ENG.run : null;
+    const p = r && (r.feasX || r.bestX) ? r.feasX || r.bestX : S.param.p;
+    const L = latticeVectors(p), ox = sx(L.ox), oy = sy(L.oy), h = FS * 0.75;
+    ctx.beginPath(); ctx.moveTo(ox, oy - h); ctx.lineTo(ox + h, oy); ctx.lineTo(ox, oy + h); ctx.lineTo(ox - h, oy); ctx.closePath();
+    ctx.fillStyle = COL.yellow; ctx.fill(); ctx.strokeStyle = COL.deep; ctx.lineWidth = 2; ctx.stroke();
+  }
+  drawTopLine(ctx, top);
+  if (empty) drawCenterMsg(ctx, empty);
+}
+
+// Interacción con el mapa
+function toWorld(e) {
+  const rc = mapCv.getBoundingClientRect();
+  const px = e.clientX - rc.left, py = e.clientY - rc.top;
+  return { x: (px - M.ox) / M.s, y: SITE_H - (py - M.oy) / M.s, px, py };
+}
+function nearestTurbine(px, py) {
+  const ev = S.man.ev; let best = -1, bd = Math.max(turbineR() + 6, 18);
+  for (let i = 0; i < N_T; i++) { const d = Math.hypot(sx(ev.X[i]) - px, sy(ev.Y[i]) - py); if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+function nearOrigin(px, py) { const p = S.param.p; return Math.hypot(sx(p[4]) - px, sy(p[5]) - py) < FS * 1.3; }
+mapCv.addEventListener('pointerdown', (e) => {
+  const w = toWorld(e);
+  if (S.mode === 'manual') {
+    const i = nearestTurbine(w.px, w.py);
+    if (i >= 0) { drag.i = i; drag.kind = 'turb'; drag.id = e.pointerId; mapCv.setPointerCapture(e.pointerId); e.preventDefault(); dirty.map = true; }
+  } else if (S.mode === 'parametrico' && !(ENG.run && ENG.run.kind === 'param') && nearOrigin(w.px, w.py)) {
+    drag.kind = 'origin'; drag.id = e.pointerId; mapCv.setPointerCapture(e.pointerId); e.preventDefault();
+  }
+});
+mapCv.addEventListener('pointermove', (e) => {
+  const w = toWorld(e);
+  if (drag.kind === 'turb' && e.pointerId === drag.id) {
+    S.man.X[drag.i] = clamp(w.x, 0, SITE_W); S.man.Y[drag.i] = clamp(w.y, 0, SITE_H);
+    evalManual();
+  } else if (drag.kind === 'origin' && e.pointerId === drag.id) {
+    S.param.p[4] = clamp(Math.round(w.x / 10) * 10, 0, SITE_W); S.param.p[5] = clamp(Math.round(w.y / 10) * 10, 0, SITE_H);
+    syncSliders(); evalParam();
+  } else if (S.mode === 'manual') {
+    const i = nearestTurbine(w.px, w.py);
+    if (i !== drag.hover) { drag.hover = i; dirty.map = true; }
+    mapCv.style.cursor = i >= 0 ? 'grab' : 'default';
+  } else if (S.mode === 'parametrico') {
+    mapCv.style.cursor = nearOrigin(w.px, w.py) ? 'grab' : 'default';
+  } else mapCv.style.cursor = 'default';
+});
+function endDrag(e) {
+  if (drag.kind === 'turb' && e.pointerId === drag.id) { drag.i = -1; commitManual(); dirty.map = true; }
+  if (drag.kind === 'origin' && e.pointerId === drag.id) { const ev = S.param.ev; if (ev && ev.valid) archiveAdd('param', ev.X, ev.Y, ev.aep); }
+  drag.kind = ''; drag.id = null;
+}
+mapCv.addEventListener('pointerup', endDrag);
+mapCv.addEventListener('pointercancel', endDrag);
+mapCv.addEventListener('pointerleave', () => { if (drag.hover >= 0 && !drag.kind) { drag.hover = -1; dirty.map = true; } });
+
+/* ---------------------------------------------------------------------
+   ROSA DE VIENTOS
+   --------------------------------------------------------------------- */
+const roseCv = $('#rose');
+function drawRose() {
+  const size = Math.round(Math.min(Math.max(FS * 11, 150), 240));
+  const ctx = fitCanvas(roseCv, size, size);
+  const c = size / 2, R = size / 2 - FS * 1.2;
+  ctx.clearRect(0, 0, size, size);
+  const fmax = Math.max(...SECTORS.map((s) => s.f));
+  ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
+  for (const f of [0.1, 0.2]) { ctx.beginPath(); ctx.arc(c, c, R * f / fmax, 0, 2 * Math.PI); ctx.stroke(); }
+  const selS = sectorOf(S.dir);
+  SECTORS.forEach((s, k) => {
+    const a0 = (s.dir - 14 - 90) * Math.PI / 180, a1 = (s.dir + 14 - 90) * Math.PI / 180, r = R * s.f / fmax;
+    ctx.beginPath(); ctx.moveTo(c, c); ctx.arc(c, c, r, a0, a1); ctx.closePath();
+    ctx.fillStyle = k === selS ? COL.deep : 'rgba(0,180,216,.8)'; ctx.fill();
+  });
+  ctx.font = 'bold ' + (FS * 0.75) + 'px ' + FONT; ctx.fillStyle = COL.slate; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const lr = R + FS * 0.65;
+  ctx.fillText('N', c, c - lr); ctx.fillText('S', c, c + lr); ctx.fillText('E', c + lr, c); ctx.fillText('W', c - lr, c);
+  // flecha: el viento llega desde S.dir
+  const a = (S.dir - 90) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a);
+  const x0 = c + ux * (R + FS * 0.2), y0 = c + uy * (R + FS * 0.2), x1 = c + ux * R * 0.25, y1 = c + uy * R * 0.25;
+  ctx.strokeStyle = COL.yellow; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.strokeStyle = COL.deep; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  const h = FS * 0.55, ang = Math.atan2(y1 - y0, x1 - x0);
+  ctx.fillStyle = COL.deep; ctx.beginPath(); ctx.moveTo(x1, y1);
+  ctx.lineTo(x1 - h * Math.cos(ang - 0.45), y1 - h * Math.sin(ang - 0.45)); ctx.lineTo(x1 - h * Math.cos(ang + 0.45), y1 - h * Math.sin(ang + 0.45)); ctx.closePath(); ctx.fill();
+}
+function roseDir(e) {
+  const rc = roseCv.getBoundingClientRect();
+  const dx = e.clientX - rc.left - rc.width / 2, dy = e.clientY - rc.top - rc.height / 2;
+  let deg = Math.atan2(dx, -dy) * 180 / Math.PI; if (deg < 0) deg += 360;
+  setDir(Math.round(deg / 10) * 10 % 360);
+}
+let roseDrag = false;
+roseCv.addEventListener('pointerdown', (e) => { roseDrag = true; roseCv.setPointerCapture(e.pointerId); roseDir(e); });
+roseCv.addEventListener('pointermove', (e) => { if (roseDrag) roseDir(e); });
+roseCv.addEventListener('pointerup', () => { roseDrag = false; if (S.wake === 'none') setWake('cones'); });
+function setDir(d) {
+  S.dir = d; $('#dirRange').value = d;
+  const s = SECTORS[sectorOf(d)];
+  $('#dirLbl').textContent = d + '° ' + dirName(d) + ' · ' + Math.round(s.f * 100) + '%';
+  dirty.rose = dirty.map = true;
+}
+function setWake(w) {
+  S.wake = w;
+  $$('#wakeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.w === w));
+  $('#heatLeg').style.display = w === 'heat' ? 'inline-flex' : 'none';
+  dirty.map = true;
+}
+
+/* ---------------------------------------------------------------------
+   GRÁFICAS
+   --------------------------------------------------------------------- */
+function niceTicks(a, b, n) {
+  const span = b - a; if (!(span > 0)) return [a];
+  const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+  const step = (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p;
+  const out = []; for (let v = Math.ceil(a / step) * step; v <= b + 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function decOf(ticks) { if (ticks.length < 2) return 0; const s = ticks[1] - ticks[0]; return s >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(s))); }
+function drawConv(cv, filterParamFirst) {
+  const w = Math.max(240, cv.parentElement.clientWidth);
+  const h = Math.round(cv.id === 'convP' ? clamp(w * 0.42, 190, 270) : clamp(w * 0.52, 220, 340));
+  const ctx = fitCanvas(cv, w, h);
+  const fs = FS * 0.82;
+  const m = { l: fs * 3.6, r: fs * 0.9, t: fs * 1.0, b: fs * 2.7 };
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  const b = B(), runs = b.runs, rec = b.record;
+  let xMax = 100, yMax = -Infinity, yMin = Infinity;
+  for (const r of runs) {
+    xMax = Math.max(xMax, r.budget || 0, r.evals);
+    if (r.hist.length) { yMax = Math.max(yMax, r.feasAep); yMin = Math.min(yMin, r.hist[0][1]); }
+  }
+  if (rec) { yMax = Math.max(yMax, rec.aep); yMin = Math.min(yMin, rec.aep); }
+  const pw = w - m.l - m.r, ph = h - m.t - m.b;
+  ctx.strokeStyle = COL.navy; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(m.l, m.t); ctx.lineTo(m.l, m.t + ph); ctx.lineTo(m.l + pw, m.t + ph); ctx.stroke();
+  ctx.font = fs + 'px ' + FONT; ctx.fillStyle = COL.slate;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText('Model evaluations', m.l + pw / 2, h - fs * 0.35);
+  if (!Number.isFinite(yMax) || !runs.some((r) => r.hist.length)) {
+    ctx.textBaseline = 'middle'; ctx.font = 'bold ' + fs + 'px ' + FONT; ctx.fillStyle = COL.navy2;
+    ctx.fillText('Press “Run” to see how each algorithm converges', m.l + pw / 2, m.t + ph / 2);
+    if (rec) { ctx.font = fs + 'px ' + FONT; ctx.fillText('Your current record: ' + nf(rec.aep) + ' GWh/yr', m.l + pw / 2, m.t + ph / 2 + fs * 1.6); }
+    return;
+  }
+  yMin = Math.max(yMin, yMax - 12);
+  const pad = Math.max(0.25, (yMax - yMin) * 0.08); yMin -= pad; yMax += pad;
+  const X = (v) => m.l + v / xMax * pw, Y = (v) => m.t + (1 - (v - yMin) / (yMax - yMin)) * ph;
+  const yt = niceTicks(yMin, yMax, 5), xt = niceTicks(0, xMax, 5), yd = decOf(yt);
+  ctx.strokeStyle = '#edf1f6'; ctx.lineWidth = 1; ctx.beginPath();
+  for (const v of yt) { ctx.moveTo(m.l, Y(v)); ctx.lineTo(m.l + pw, Y(v)); }
+  ctx.stroke();
+  ctx.fillStyle = COL.slate; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const v of yt) ctx.fillText(nf(v, yd), m.l - fs * 0.3, Y(v));
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const v of xt) ctx.fillText(String(Math.round(v)), X(v), m.t + ph + fs * 0.3);   // sin separador de miles: el último tick no cabe
+  ctx.save(); ctx.translate(fs * 0.9, m.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'middle';
+  ctx.fillText('Best valid AEP (GWh/yr)', 0, 0); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.rect(m.l, m.t - 4, pw + 4, ph + 4); ctx.clip();
+  const order = runs.slice().sort((a, c) => (a.id === b.viewRun) - (c.id === b.viewRun));
+  for (const r of order) {
+    if (!r.hist.length) continue;
+    ctx.strokeStyle = r.color; ctx.lineWidth = r.id === b.viewRun ? 3.6 : 2.4;
+    ctx.setLineDash(r.dash ? [9, 5] : []);
+    ctx.beginPath();
+    let py = 0;
+    r.hist.forEach((q, i) => { const x = X(q[0]), y = Y(q[1]); if (!i) ctx.moveTo(x, y); else { ctx.lineTo(x, py); ctx.lineTo(x, y); } py = y; });
+    ctx.lineTo(X(r.evals), py); ctx.stroke();
+    if (!r.done) { ctx.fillStyle = r.color; ctx.beginPath(); ctx.arc(X(r.evals), py, 4.5, 0, 2 * Math.PI); ctx.fill(); }
+  }
+  ctx.setLineDash([]);
+  ctx.restore();
+  if (rec) {
+    const y = Y(rec.aep);
+    ctx.setLineDash([10, 6]); ctx.strokeStyle = COL.yellow; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.moveTo(m.l, y); ctx.lineTo(m.l + pw, y); ctx.stroke(); ctx.setLineDash([]);
+    const txt = 'Your best design: ' + nf(rec.aep);
+    ctx.font = 'bold ' + fs + 'px ' + FONT;
+    const tw = ctx.measureText(txt).width + fs, bx = m.l + pw - tw - 2, by = Math.max(m.t, y - fs * 1.75);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = COL.yellow; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.rect(bx, by, tw, fs * 1.45); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = COL.deep; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, bx + fs * 0.5, by + fs * 0.75);
+  }
+}
+function renderLegend(el, onClick) {
+  const b = B();
+  if (!b.runs.length) { el.innerHTML = ''; return; }
+  el.innerHTML = b.runs.map((r) =>
+    '<div class="it' + (r.id === b.viewRun ? ' sel' : '') + '" data-id="' + r.id + '">' +
+    '<span class="sw' + (r.dash ? ' dash' : '') + '" style="border-top-color:' + r.color + '"></span>' +
+    '<span class="nm">' + r.label + (r.done ? '' : ' · running') + '</span>' +
+    '<span class="vl">' + (Number.isFinite(r.feasAep) ? nf(r.feasAep) : '—') + '</span>' +
+    '<span class="note" style="margin:0">' + nInt(r.evals) + ' evals</span></div>').join('');
+  $$('.it', el).forEach((it) => it.addEventListener('click', () => onClick(+it.dataset.id)));
+}
+
+// ---- Diagrama de Pareto ----
+const parCv = $('#pareto');
+const PAR = { geom: null, layer: document.createElement('canvas'), key: '' };
+// Capa fija (ejes, nube de puntos y frente) que solo se rehace cuando cambia el histórico
+function buildParetoLayer(w, h) {
+  const c = PAR.layer, dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  c.width = Math.max(1, Math.round(w * dpr)); c.height = Math.max(1, Math.round(h * dpr));
+  const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const fs = FS * 0.82;
+  const m = { l: fs * 3.6, r: fs * 1.0, t: fs * 1.2, b: fs * 2.8 };
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  const b = B(), A = b.archive, F = b.front;
+  const pw = w - m.l - m.r, ph = h - m.t - m.b;
+  ctx.strokeStyle = COL.navy; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(m.l, m.t); ctx.lineTo(m.l, m.t + ph); ctx.lineTo(m.l + pw, m.t + ph); ctx.stroke();
+  ctx.font = fs + 'px ' + FONT; ctx.fillStyle = COL.slate; ctx.textAlign = 'center';
+  ctx.fillText('Cable length (km) — lower is better', m.l + pw / 2, h - fs * 0.35);
+  ctx.save(); ctx.translate(fs * 0.9, m.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'middle';
+  ctx.fillText('AEP (GWh/yr) — higher is better', 0, 0); ctx.restore();
+  PAR.geom = null;
+  $('#parStats').innerHTML = '<b>' + nInt(A.length) + '</b> valid designs stored · <b>' + F.length + '</b> on the Pareto front (non-dominated).';
+  if (!A.length) {
+    ctx.textBaseline = 'middle'; ctx.font = 'bold ' + fs + 'px ' + FONT; ctx.fillStyle = COL.navy2;
+    ctx.fillText('No designs yet: play in mode 1, run some algorithms', m.l + pw / 2, m.t + ph / 2 - fs * 0.8);
+    ctx.fillText('or press “Run NSGA-II”', m.l + pw / 2, m.t + ph / 2 + fs * 0.8);
+    $('#parLeg').innerHTML = '';
+    return;
+  }
+  let c0 = Infinity, c1 = -Infinity, a0 = Infinity, a1 = -Infinity;
+  for (const p of A) { if (p.c < c0) c0 = p.c; if (p.c > c1) c1 = p.c; if (p.a < a0) a0 = p.a; if (p.a > a1) a1 = p.a; }
+  a0 = Math.max(a0, a1 - 14);
+  const pc = Math.max(0.2, (c1 - c0) * 0.06), pa = Math.max(0.3, (a1 - a0) * 0.07);
+  c0 -= pc; c1 += pc; a0 -= pa; a1 += pa;
+  const X = (cc) => m.l + (cc - c0) / (c1 - c0) * pw, Y = (a) => m.t + (1 - (a - a0) / (a1 - a0)) * ph;
+  PAR.geom = { X, Y, m, w, h, a0 };
+  const yt = niceTicks(a0, a1, 5), xt = niceTicks(c0, c1, 6), yd = decOf(yt), xd = decOf(xt);
+  ctx.strokeStyle = '#edf1f6'; ctx.lineWidth = 1; ctx.beginPath();
+  for (const v of yt) { ctx.moveTo(m.l, Y(v)); ctx.lineTo(m.l + pw, Y(v)); }
+  for (const v of xt) { ctx.moveTo(X(v), m.t); ctx.lineTo(X(v), m.t + ph); }
+  ctx.stroke();
+  ctx.fillStyle = COL.slate; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const v of yt) ctx.fillText(nf(v, yd), m.l - fs * 0.3, Y(v));
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const v of xt) ctx.fillText(nf(v, xd), X(v), m.t + ph + fs * 0.3);
+  ctx.save(); ctx.beginPath(); ctx.rect(m.l + 1, m.t, pw, ph); ctx.clip();
+  ctx.font = 'bold ' + (fs * 0.9) + 'px ' + FONT; ctx.fillStyle = COL.soft; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('↖ ideal (unreachable)', m.l + fs * 0.4, m.t + fs * 0.3);
+  const present = new Set();
+  for (const key of Object.keys(SRC)) {
+    if (key === 'manual') continue;
+    ctx.fillStyle = SRC[key].color; ctx.globalAlpha = 0.38; ctx.beginPath();
+    let any = false;
+    for (const p of A) { if (p.s === key && p.a >= a0) { ctx.rect(X(p.c) - 1.7, Y(p.a) - 1.7, 3.4, 3.4); any = true; } }
+    if (any) { ctx.fill(); present.add(key); }
+  }
+  ctx.globalAlpha = 1;
+  for (const p of A) if (p.s === 'manual' && p.a >= a0) {
+    present.add('manual');
+    ctx.beginPath(); ctx.arc(X(p.c), Y(p.a), 4, 0, 2 * Math.PI); ctx.fillStyle = COL.yellow; ctx.fill(); ctx.strokeStyle = COL.deep; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  if (F.length) {
+    ctx.strokeStyle = COL.deep; ctx.lineWidth = 2.6; ctx.beginPath();
+    F.forEach((p, i) => { const x = X(p.c), y = Y(p.a); if (!i) ctx.moveTo(x, y); else { ctx.lineTo(x, Y(F[i - 1].a)); ctx.lineTo(x, y); } });
+    ctx.lineTo(m.l + pw, Y(F[F.length - 1].a));
+    ctx.stroke();
+    for (const p of F) { ctx.beginPath(); ctx.arc(X(p.c), Y(p.a), 5, 0, 2 * Math.PI); ctx.fillStyle = SRC[p.s].color; ctx.fill(); ctx.strokeStyle = COL.deep; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+  ctx.restore();
+  $('#parLeg').innerHTML = Object.keys(SRC).filter((k) => present.has(k)).map((k) =>
+    '<span><i style="background:' + SRC[k].color + (k === 'manual' ? ';border:1px solid #202a44' : '') + '"></i>' + SRC[k].label + '</span>').join('') +
+    '<span><i style="background:#fff;border:2px solid #202a44"></i>Pareto front</span><span><i style="background:#fff;border:3px solid #ffc600"></i>Selected</span>';
+}
+function drawPareto() {
+  const w = Math.max(240, parCv.parentElement.clientWidth);
+  const h = Math.round(clamp(w * 0.66, 240, 470));
+  const b = B();
+  const key = K_WAKE + ':' + b.ver + ':' + w + ':' + h + ':' + FS + ':' + (window.devicePixelRatio || 1);
+  if (PAR.key !== key) { buildParetoLayer(w, h); PAR.key = key; }
+  const ctx = fitCanvas(parCv, w, h);
+  ctx.drawImage(PAR.layer, 0, 0, w, h);
+  const G = PAR.geom;
+  if (!G) return;
+  const fs = FS * 0.82;
+  const ring = (p, col, r) => { ctx.beginPath(); ctx.arc(G.X(p.c), G.Y(p.a), r, 0, 2 * Math.PI); ctx.strokeStyle = col; ctx.lineWidth = 3.5; ctx.stroke(); };
+  if (S.mo.sel && S.mo.sel.a >= G.a0) { ring(S.mo.sel, COL.deep, 11); ring(S.mo.sel, COL.yellow, 8); }
+  if (S.mo.hover) {
+    const p = S.mo.hover; ring(p, COL.slate, 9);
+    const txt = nf(p.a) + ' GWh · ' + nf(p.c, 2) + ' km · ' + SRC[p.s].label;
+    ctx.font = 'bold ' + fs + 'px ' + FONT;
+    const tw = ctx.measureText(txt).width + fs;
+    let bx = G.X(p.c) + 12, by = G.Y(p.a) - fs * 2.2;
+    if (bx + tw > w - 2) bx = G.X(p.c) - 12 - tw;
+    if (by < 2) by = G.Y(p.a) + 12;
+    ctx.fillStyle = 'rgba(32,42,68,.94)'; ctx.fillRect(bx, by, tw, fs * 1.6);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, bx + fs * 0.5, by + fs * 0.8);
+  }
+}
+function paretoPick(e, radiusAll) {
+  if (!PAR.geom) return null;
+  const rc = parCv.getBoundingClientRect(), px = e.clientX - rc.left, py = e.clientY - rc.top, G = PAR.geom;
+  let best = null, bd = 16;
+  for (const p of B().front) { const d = Math.hypot(G.X(p.c) - px, G.Y(p.a) - py); if (d < bd) { bd = d; best = p; } }
+  if (best) return best;
+  bd = radiusAll;
+  for (const p of B().archive) { const d = Math.hypot(G.X(p.c) - px, G.Y(p.a) - py); if (d < bd) { bd = d; best = p; } }
+  return best;
+}
+parCv.addEventListener('pointermove', (e) => {
+  const p = paretoPick(e, 9);
+  if (p !== S.mo.hover) { S.mo.hover = p; dirty.pareto = true; }
+  parCv.style.cursor = p ? 'pointer' : 'default';
+});
+parCv.addEventListener('pointerleave', () => { if (S.mo.hover) { S.mo.hover = null; dirty.pareto = true; } });
+parCv.addEventListener('click', (e) => { const p = paretoPick(e, 12); if (p) selectMO(p); });
+
+// ---- Curvas de la turbina (panel informativo) ----
+function drawCurves() {
+  const cv = $('#curves');
+  const w = Math.max(260, cv.parentElement.clientWidth), h = Math.round(w * 0.62);
+  const ctx = fitCanvas(cv, w, h), fs = FS * 0.78;
+  const m = { l: fs * 3, r: fs * 3, t: fs * 1.6, b: fs * 2.6 }, pw = w - m.l - m.r, ph = h - m.t - m.b;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  const X = (v) => m.l + v / 27 * pw, YP = (p) => m.t + (1 - p / 5500) * ph, YC = (c) => m.t + (1 - c / 1) * ph;
+  ctx.strokeStyle = '#edf1f6'; ctx.beginPath();
+  for (let v = 0; v <= 25; v += 5) { ctx.moveTo(X(v), m.t); ctx.lineTo(X(v), m.t + ph); }
+  for (let p = 0; p <= 5000; p += 1000) { ctx.moveTo(m.l, YP(p)); ctx.lineTo(m.l + pw, YP(p)); }
+  ctx.stroke();
+  ctx.strokeStyle = COL.navy; ctx.lineWidth = 1.5; ctx.strokeRect(m.l, m.t, pw, ph);
+  ctx.font = fs + 'px ' + FONT; ctx.fillStyle = COL.slate; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let v = 0; v <= 25; v += 5) ctx.fillText(v, X(v), m.t + ph + 3);
+  ctx.fillText('Wind speed (m/s)', m.l + pw / 2, h - fs * 1.3);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let p = 0; p <= 5000; p += 1000) ctx.fillText(p / 1000, m.l - 4, YP(p));
+  ctx.textAlign = 'left';
+  for (let c = 0; c <= 1.001; c += 0.2) ctx.fillText(nf(c, 1), m.l + pw + 4, YC(c));
+  ctx.font = 'bold ' + fs + 'px ' + FONT; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = COL.navy; ctx.textAlign = 'left'; ctx.fillText('Power (MW)', m.l, m.t - fs * 0.4);
+  ctx.fillStyle = '#007a94'; ctx.textAlign = 'right'; ctx.fillText('Cₜ (—)', m.l + pw, m.t - fs * 0.4);
+  ctx.strokeStyle = COL.navy; ctx.lineWidth = 3; ctx.beginPath();
+  ctx.moveTo(X(0), YP(0)); ctx.lineTo(X(2.999), YP(0));
+  for (let v = 3; v <= 25; v += 0.25) ctx.lineTo(X(v), YP(powerAt(v)));
+  ctx.lineTo(X(25.001), YP(0)); ctx.lineTo(X(27), YP(0)); ctx.stroke();
+  ctx.strokeStyle = COL.cyan; ctx.setLineDash([7, 4]); ctx.lineWidth = 2.5; ctx.beginPath();
+  for (let v = 3; v <= 25; v++) { const x = X(v), y = YC(ctOf(v)); if (v === 3) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+  ctx.stroke(); ctx.setLineDash([]);
+}
+function buildInfo() {
+  $('#infoAep1').innerHTML = '<b>Isolated turbine</b>: ' + nf(AEP_1, 2) + ' GWh/yr (capacity factor ' + nf(100 * AEP_1 / (P_RATED / 1000 * 8.76), 1) + '%). Farm of 12 with no wakes: ' + nf(N_T * AEP_1, 1) + ' GWh/yr.';
+  $('#roseTable').innerHTML = '<tr><th>Sector</th>' + SECTORS.map((s) => '<th>' + s.dir + '°<br>' + s.name + '</th>').join('') + '</tr>' +
+    '<tr><th>Frequency</th>' + SECTORS.map((s) => '<td>' + Math.round(s.f * 100) + '%</td>').join('') + '</tr>' +
+    '<tr><th>Weibull A (m/s)</th>' + SECTORS.map((s) => '<td>' + nf(s.A, 1) + '</td>').join('') + '</tr>';
+}
+
+/* ---------------------------------------------------------------------
+   PANELES
+   --------------------------------------------------------------------- */
+const LEADS = {
+  manual: '<b>You are the optimizer.</b> Drag the 12 turbines to get as much energy per year as possible. Every time you drop one, the wake model recalculates the whole farm: that is one <b>evaluation</b>.',
+  algoritmos: '<b>The algorithms do the same as you, but thousands of times.</b> They propose a layout, evaluate it and use the result to propose the next one. How many evaluations do they need to beat your record?',
+  parametrico: '<b>Fewer variables, easier search.</b> The turbines no longer move one by one: they sit on the nodes of a grid defined by 6 parameters, as in aligned offshore wind farms.',
+  pareto: '<b>There is no single optimum.</b> Spreading turbines out gives more energy but needs more cable. Each point is an evaluated design; the Pareto front holds the best trade-offs, and the engineer chooses.',
+};
+function setMode(mode) {
+  if (!LEADS[mode]) mode = 'manual';
+  S.mode = mode;
+  $$('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.mode === mode)));
+  $$('.pane').forEach((p) => p.classList.toggle('on', p.dataset.pane === mode));
+  $('#lead').innerHTML = LEADS[mode];
+  if (mode === 'pareto' && !S.mo.sel) {
+    const ev = S.man.ev;
+    if (ev && ev.valid) {
+      const b = B();
+      const p = b.archive.find((q) => Math.abs(q.a - ev.aep) < 1e-9) || archiveAdd('manual', ev.X, ev.Y, ev.aep);
+      selectMO(p);
+    }
+  }
+  if (mode === 'parametrico') evalParam();
+  drag.i = -1; drag.kind = ''; drag.hover = -1; mapCv.style.cursor = 'default';
+  sizeLayout();
+}
+
+function buildAlgFields() {
+  const A = ALGS[S.alg], p = S.prm[S.alg];
+  $$('#algSel button').forEach((b) => b.classList.toggle('on', b.dataset.a === S.alg));
+  $('#algDesc').innerHTML = '<b>' + A.name + '.</b> ' + A.desc;
+  const el = $('#algFields');
+  el.innerHTML = A.fields.map((f) => f.options
+    ? '<label>' + f.label + '<select data-k="' + f.key + '">' + f.options.map((o) => '<option value="' + o[0] + '"' + (p[f.key] === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>'
+    : '<label>' + f.label + '<input type="number" data-k="' + f.key + '" min="' + f.min + '" max="' + f.max + '" step="' + f.step + '" value="' + p[f.key] + '"></label>').join('') +
+    '<label>Seed<span class="seedrow"><input type="number" data-k="seed" min="1" max="99999" step="1" value="' + p.seed + '"><button class="btn small" type="button" id="seedNew" title="Random seed">New</button></span></label>' +
+    '<label>Budget<input type="text" readonly id="algBudget" value="' + nInt(A.budget(p)) + ' evaluations" tabindex="-1" style="background:#F7FAFC"></label>';
+  $$('[data-k]', el).forEach((inp) => inp.addEventListener('change', () => {
+    const k = inp.dataset.k, f = A.fields.find((q) => q.key === k);
+    if (f && f.options) p[k] = inp.value;
+    else {
+      let v = parseFloat(String(inp.value).replace(',', '.'));
+      const lo = f ? f.min : 1, hi = f ? f.max : 99999;
+      if (!Number.isFinite(v)) v = f ? f.def : 1;
+      v = clamp(v, lo, hi); if (k === 'seed' || k === 'pop' || k === 'gens' || k === 'iters' || k === 'evals') v = Math.round(v);
+      p[k] = v; inp.value = v;
+    }
+    $('#algBudget').value = nInt(A.budget(p)) + ' evaluations';
+  }));
+  $('#seedNew').addEventListener('click', () => { p.seed = 1 + Math.floor(Math.random() * 999); $('[data-k=seed]', el).value = p.seed; });
+}
+function buildSliders() {
+  $('#pSliders').innerHTML = PFIELDS.map((f) =>
+    '<label><span class="top"><span>' + f.label + '</span><output id="po' + f.i + '"></output></span>' +
+    '<input type="range" id="ps' + f.i + '" min="' + f.min + '" max="' + f.max + '" step="' + f.step + '"></label>').join('');
+  for (const f of PFIELDS) {
+    const inp = $('#ps' + f.i);
+    inp.addEventListener('input', () => {
+      if (ENG.run && ENG.run.kind === 'param') stopRun();
+      S.param.p[f.i] = parseFloat(inp.value); $('#po' + f.i).textContent = nf(S.param.p[f.i], f.d) + ' ' + f.unit; evalParam();
+    });
+    inp.addEventListener('change', () => { const ev = S.param.ev; if (ev && ev.valid) archiveAdd('param', ev.X, ev.Y, ev.aep); });
+  }
+  syncSliders();
+}
+function statusText(ev) {
+  if (ev.valid) return '✓ Valid design: counts toward the record';
+  const parts = [];
+  if (ev.n < N_T) parts.push('only ' + ev.n + ' turbines fit on the grid');
+  if (ev.det.pairs.length) parts.push(ev.det.pairs.length + (ev.det.pairs.length > 1 ? ' pairs' : ' pair') + ' closer than 3D (420 m)');
+  if (ev.det.zone.length) parts.push(ev.det.zone.length + (ev.det.zone.length > 1 ? ' turbines' : ' turbine') + ' in the protected area');
+  return '✗ Not valid: ' + parts.join(', ');
+}
+function setStatus(el, ev) { el.textContent = statusText(ev); el.className = 'status ' + (ev.valid ? 'ok' : 'bad'); }
+function updateScores() {
+  const b = B(), rec = b.record;
+  if (S.mode === 'manual') {
+    const ev = S.man.ev;
+    $('#mAep').textContent = nf(ev.aep); $('#mAep').classList.toggle('bad', !ev.valid);
+    $('#mRec').textContent = rec ? nf(rec.aep) : '—';
+    $('#mRecUnit').textContent = rec && rec.saved ? 'GWh/yr · saved on this computer' : 'GWh/yr (valid designs)';
+    $('#mLoss').textContent = nf(100 * ev.loss, 2) + '%';
+    $('#mCf').textContent = nf(100 * ev.cf, 1) + '%';
+    $('#mEvals').textContent = nInt(S.man.evals);
+    setStatus($('#mStatus'), ev);
+    const d = ev.aep - S.man.initAep;
+    $('#mDelta').innerHTML = S.man.evals ? 'Vs. the starting design: <b>' + sgn(d, 2) + ' GWh/yr</b> (≈ ' + sgn(d * EUR_MWH, 0) + ' k€/yr at ' + EUR_MWH + ' €/MWh).' : 'Starting design: the same for the whole class.';
+  } else if (S.mode === 'algoritmos') {
+    const r = currentRun(), A = r ? ALGS[r.alg] : ALGS[S.alg];
+    const v = r ? runView(r) : null;
+    $('#aBest').textContent = r && Number.isFinite(r.feasAep) ? nf(r.feasAep) : '—';
+    $('#aBestSub').textContent = r ? 'GWh/yr · ' + r.label : 'GWh/yr';
+    $('#aEvals').textContent = r ? nInt(r.evals) + ' / ' + nInt(r.budget) : '—';
+    $('#aGenLbl').textContent = A.genLbl;
+    $('#aGen').textContent = !r ? '—' : (r.alg === 'sa' ? nf(r.T, 3) : (r.alg === 'random' ? nInt(r.evals) : r.gen + ' / ' + r.genMax));
+    $('#aLoss').textContent = v ? nf(100 * v.loss, 2) + '%' : '—';
+    $('#aCf').textContent = v ? nf(100 * v.cf, 1) + '%' : '—';
+    if (r && rec && Number.isFinite(r.feasAep)) {
+      const d = r.feasAep - rec.aep;
+      $('#aVsRec').textContent = sgn(d, 2);
+      $('#aRecSub').textContent = 'GWh/yr (' + sgn(100 * d / rec.aep, 2) + '%) · record ' + nf(rec.aep);
+      const hit = r.hist.find((q) => q[1] > rec.aep);
+      if (hit) $('#aRecSub').textContent += ' · beaten at evaluation ' + nInt(hit[0]);
+    } else { $('#aVsRec').textContent = '—'; $('#aRecSub').textContent = rec ? 'record ' + nf(rec.aep) + ' GWh/yr' : 'no record yet'; }
+  } else if (S.mode === 'parametrico') {
+    const r = ENG.run && ENG.run.kind === 'param' ? ENG.run : null;
+    const ev = r ? runView(r) || S.param.ev : S.param.ev;
+    $('#pAep').textContent = nf(ev.aep); $('#pAep').classList.toggle('bad', !ev.valid);
+    $('#pSub').textContent = 'GWh/yr · ' + ev.n + ' turbines';
+    $('#pLoss').textContent = nf(100 * ev.loss, 2) + '%';
+    $('#pCf').textContent = 'capacity factor ' + nf(100 * ev.cf, 1) + '%';
+    setStatus($('#pStatus'), ev);
+    const bf = bestFreeRef(), bp = bestParamRef();
+    $('#cFree').textContent = bf ? nf(bf.aep) : '—'; $('#cFreeSrc').textContent = bf ? bf.src : 'no reference';
+    $('#cPar').textContent = bp ? nf(bp.aep) : '—'; $('#cParSrc').textContent = bp ? bp.src : 'no valid grid';
+    if (bf && bp) {
+      const c = 100 * (bf.aep - bp.aep) / bf.aep;
+      $('#cCost').textContent = c >= 0 ? nf(c, 2) + '%' : 'grid wins';
+    } else $('#cCost').textContent = '—';
+    $('#refRow').style.display = b.runs.some((q) => q.kind === 'free' && q.done && !q.stopped) ? 'none' : 'flex';
+  } else {
+    const ev = S.mo.ev, sel = S.mo.sel;
+    $('#sAep').textContent = ev ? nf(ev.aep) : '—';
+    $('#sCab').textContent = ev ? nf(cableMST(ev.X, ev.Y, ev.n) / 1000, 2) + ' km' : '—';
+    $('#sLoss').textContent = ev ? nf(100 * ev.loss, 2) + '%' : '—';
+    if (sel) {
+      const onF = B().front.indexOf(sel) >= 0;
+      $('#sSrc').innerHTML = 'Source: <b>' + SRC[sel.s].label + '</b> · ' + (onF ? '<b>on the Pareto front</b>' : 'dominated: other designs have more AEP and less cable');
+    }
+  }
+}
+function updateButtons() {
+  const r = ENG.run;
+  const running = !!r && !ENG.paused;
+  $('#aRun').innerHTML = ICON.play + 'Run';
+  $('#aReset').innerHTML = ICON.reset + 'Restart';
+  for (const id of ['#aPause', '#pPause', '#moPause']) {
+    const el = $(id);
+    el.innerHTML = r && ENG.paused ? ICON.play + 'Resume' : ICON.pause + 'Pause';
+    el.disabled = !r;
+  }
+  $('#aReset').disabled = !B().runs.some((q) => q.kind === 'free');
+  $('#pRun').innerHTML = ICON.play + (r && r.kind === 'param' && running ? 'Optimizing…' : 'Optimize the grid');
+  $('#moRun').innerHTML = ICON.play + (r && r.kind === 'mo' && running ? 'NSGA-II running…' : 'Run NSGA-II');
+}
+function updateSpeedUI() {
+  $$('.speedR').forEach((i) => { i.value = S.speed; });
+  $$('.speedL').forEach((s) => { s.textContent = SPEED_LBL[S.speed]; });
+}
+let toastT = 0;
+function toast(html) {
+  const t = $('#toast'); t.innerHTML = html; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2800);
+}
+
+// ---------- Eventos ----------
+$$('.tab').forEach((t) => t.addEventListener('click', () => setMode(t.dataset.mode)));
+$$('#wakeSeg button').forEach((b) => b.addEventListener('click', () => setWake(b.dataset.w)));
+$('#dirRange').addEventListener('input', (e) => setDir(+e.target.value));
+$('#chkLoss').addEventListener('change', (e) => { S.showLoss = e.target.checked; dirty.map = true; });
+$('#chkPop').addEventListener('change', (e) => { S.showPop = e.target.checked; dirty.map = true; });
+$$('.speedR').forEach((i) => i.addEventListener('input', () => { S.speed = +i.value; updateSpeedUI(); }));
+$('#kSel').addEventListener('change', (e) => {
+  stopRun();
+  K_WAKE = parseFloat(e.target.value);
+  heat.key = '';
+  B();
+  evalManual();
+  S.man.initAep = S.man.ev.aep;
+  evalParam();
+  S.mo.sel = null; S.mo.ev = null;
+  if (S.mode === 'pareto') setMode('pareto');
+  toast(K_WAKE === 0.05 ? '<b>Offshore</b> model (k = 0.05): longer wakes' : '<b>Onshore</b> model (k = 0.075): wakes recover sooner');
+  updateButtons(); dirtyAll();
+});
+// modo manual
+$('#mRandom').addEventListener('click', () => {
+  const X = new Float64Array(N_T), Y = new Float64Array(N_T);
+  randomFeasible(mulberry32((Date.now() ^ (Math.random() * 1e9)) >>> 0), X, Y, N_T);
+  setManualLayout(X, Y, true);
+});
+$('#mSave').addEventListener('click', () => {
+  const rec = B().record;
+  if (!rec) { toast('No valid design to save yet'); return; }
+  const all = lsRead();
+  all[String(K_WAKE)] = { X: Array.from(rec.X), Y: Array.from(rec.Y), aep: rec.aep, t: Date.now() };
+  if (lsWrite(all)) { rec.saved = true; toast('Saved in this browser: <b>' + nf(rec.aep) + ' GWh/yr</b>'); }
+  else toast('Could not save (this browser is blocking local storage)');
+  dirty.score = true;
+});
+$('#mLoad').addEventListener('click', () => {
+  const rec = B().record;
+  if (!rec) { toast('No saved design yet'); return; }
+  setManualLayout(rec.X, rec.Y, false);
+  toast('Loaded your best design: <b>' + nf(rec.aep) + ' GWh/yr</b>');
+});
+// modo algoritmos
+$$('#algSel button').forEach((b) => b.addEventListener('click', () => { S.alg = b.dataset.a; buildAlgFields(); dirty.score = true; }));
+$('#aRun').addEventListener('click', () => startRun(newRun('free', S.alg, S.prm[S.alg])));
+function togglePause() { if (!ENG.run) return; ENG.paused = !ENG.paused; updateButtons(); }
+$('#aPause').addEventListener('click', togglePause);
+$('#pPause').addEventListener('click', togglePause);
+$('#moPause').addEventListener('click', togglePause);
+$('#aReset').addEventListener('click', () => {
+  const b = B();
+  const last = (ENG.run && ENG.run.kind === 'free') ? ENG.run : (currentRun() && currentRun().kind === 'free' ? currentRun() : b.runs.filter((q) => q.kind === 'free').pop());
+  if (!last) return;
+  if (ENG.run === last) { ENG.run = null; ENG.paused = false; }
+  b.runs = b.runs.filter((q) => q !== last);
+  const p = Object.assign({}, last.p);
+  S.alg = last.alg; S.prm[last.alg] = Object.assign({}, p); buildAlgFields();
+  startRun(newRun('free', last.alg, p));
+});
+$('#aClear').addEventListener('click', () => {
+  if (ENG.run && ENG.run.kind !== 'mo') stopRun();
+  const b = B(); b.runs = []; b.viewRun = null; dirtyAll(); updateButtons();
+});
+function legendClick(id) {
+  const b = B(); b.viewRun = id;
+  const r = b.runs.find((q) => q.id === id);
+  if (r && r.kind === 'param' && S.mode === 'parametrico' && r.feasX && !(ENG.run && ENG.run.kind === 'param')) { S.param.p = Array.from(r.feasX); syncSliders(); evalParam(); }
+  dirtyAll();
+}
+// modo paramétrico
+$('#pAlg').addEventListener('change', (e) => { S.param.alg = e.target.value; });
+$('#pRun').addEventListener('click', () => startRun(newRun('param', S.param.alg, S.prm[S.param.alg])));
+$('#pRef').addEventListener('click', () => {
+  const run = newRun('free', 'ga', S.prm.ga);
+  run.fast = true; run.label += ' (reference)';
+  startRun(run);
+  toast('Computing the free-layout reference with a GA…');
+});
+// modo multiobjetivo
+$('#moRun').addEventListener('click', () => {
+  const g = (id, lo, hi, d) => { const v = Math.round(clamp(parseFloat($(id).value) || d, lo, hi)); $(id).value = v; return v; };
+  const p = { pop: g('#moPop', 10, 200, 40), gens: g('#moGens', 2, 300, 60), seed: g('#moSeed', 1, 99999, 1) };
+  if (p.pop % 2) p.pop++;
+  startRun(newMORun(p));
+});
+$('#moClear').addEventListener('click', () => {
+  if (ENG.run && ENG.run.kind === 'mo') stopRun();
+  const b = B(); b.archive = []; b.front = []; b.ver++; S.mo.sel = null; S.mo.ev = null; S.mo.hover = null;
+  setMode('pareto');
+});
+$('#sToManual').addEventListener('click', () => {
+  const ev = S.mo.ev; if (!ev) return;
+  setManualLayout(ev.X, ev.Y, false);
+  setMode('manual');
+  toast('Design copied to manual mode: move it as you like');
+});
+// panel informativo
+function openInfo() { $('#info').hidden = false; buildInfo(); drawCurves(); $('#infoClose').focus(); }
+function closeInfo() { $('#info').hidden = true; $('#btnInfo').focus(); }
+$('#btnInfo').addEventListener('click', openInfo);
+$('#infoClose').addEventListener('click', closeInfo);
+$('#info').addEventListener('click', (e) => { if (e.target.id === 'info') closeInfo(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#info').hidden) closeInfo(); });
+
+let resizeT = 0;
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(sizeLayout, 80); });
+if (window.ResizeObserver) new ResizeObserver(() => { dirty.conv = dirty.pareto = true; }).observe($('#panel'));
+
+// ---------- Bucle principal ----------
+let lastPareto = 0;
+function loop(ts) {
+  stepEngine();
+  if (dirty.map) { dirty.map = false; drawMap(); }
+  if (dirty.score) { dirty.score = false; updateScores(); }
+  if (dirty.rose && S.mode === 'manual') { dirty.rose = false; drawRose(); }
+  if (dirty.conv) {
+    if (S.mode === 'algoritmos') { dirty.conv = false; drawConv($('#conv')); }
+    else if (S.mode === 'parametrico') { dirty.conv = false; drawConv($('#convP')); }
+  }
+  if (dirty.legend) {
+    if (S.mode === 'algoritmos') { dirty.legend = false; lastLegend = ts; renderLegend($('#convLeg'), legendClick); }
+    else if (S.mode === 'parametrico') { dirty.legend = false; lastLegend = ts; renderLegend($('#convPLeg'), legendClick); }
+  }
+  if (dirty.pareto && S.mode === 'pareto' && ts - lastPareto > (ENG.run ? 120 : 0)) { dirty.pareto = false; lastPareto = ts; drawPareto(); }
+  requestAnimationFrame(loop);
+}
+
+// ---------- Arranque ----------
+(function init() {
+  const Q = new URLSearchParams(location.search);
+  if (Q.get('embed') === '1') document.body.classList.add('embed');
+  const alias = { manual: 'manual', algoritmos: 'algoritmos', parametrico: 'parametrico', 'paramétrico': 'parametrico', pareto: 'pareto', multiobjetivo: 'pareto' };
+  const X = new Float64Array(N_T), Y = new Float64Array(N_T);
+  randomFeasible(mulberry32(2026), X, Y, N_T);          // mismo punto de partida para toda la clase
+  setManualLayout(X, Y, false);
+  S.man.initAep = S.man.ev.aep;
+  const b = B();
+  archiveAdd('manual', S.man.ev.X, S.man.ev.Y, S.man.ev.aep);
+  buildAlgFields(); buildSliders(); evalParam();
+  setDir(240); setWake('none'); updateSpeedUI(); updateButtons();
+  setMode(alias[(Q.get('modo') || '').toLowerCase()] || 'manual');
+  requestAnimationFrame(loop);
+})();
+</script>
+<a href="index.html" style="position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:9999;background:#29334a;color:#fff;font:bold 14px Arial,Helvetica,sans-serif;padding:8px 14px;border-radius:999px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25)">← All demos</a>
+</body>
+</html>
